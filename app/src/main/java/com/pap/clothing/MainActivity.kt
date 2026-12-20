@@ -39,7 +39,7 @@ import kotlinx.coroutines.launch
 
 private val papBlack = Color(0xFFFFFFFF)
 private val papGold = Color(0xFF1976D2)
-private val papMuted = Color(0xFF6B7280)
+private val papMuted = Color(0xFF596579)
 
 private fun shareInvoicePdf(context: android.content.Context, invoiceNumber: String, receiptText: String) {
     val directory = File(context.cacheDir, "invoices").apply { mkdirs() }
@@ -150,7 +150,7 @@ fun PapApp() {
     }
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        MaterialTheme(colorScheme = lightColorScheme(primary = papBlack, secondary = papGold)) {
+        MaterialTheme(colorScheme = lightColorScheme(\n            primary = papGold, onPrimary = Color.White,\n            secondary = Color(0xFF0D47A1), onSecondary = Color.White,\n            background = Color.White, onBackground = Color(0xFF1F2937),\n            surface = Color.White, onSurface = Color(0xFF1F2937),\n            surfaceVariant = Color(0xFFF1F5F9), onSurfaceVariant = papMuted,\n            outline = Color(0xFF64748B), error = Color(0xFFB3261E)\n        )) {
             Scaffold(
                 containerColor = Color.White,
                 topBar = {
@@ -167,7 +167,7 @@ fun PapApp() {
                     }
                 },
                 bottomBar = {
-                    NavigationBar {
+                    NavigationBar(containerColor = Color.White, contentColor = papGold) {
                         listOf(
                             "خانه" to Icons.Default.Home,
                             "فاکتور" to Icons.Default.ReceiptLong,
@@ -180,7 +180,7 @@ fun PapApp() {
                                 selected = page == label,
                                 onClick = { page = label },
                                 icon = { Icon(icon, contentDescription = label) },
-                                label = { Text(label) }
+                                label = { Text(label) },\n                                colors = NavigationBarItemDefaults.colors(\n                                    selectedIconColor = papGold, selectedTextColor = papGold,\n                                    indicatorColor = Color(0xFFE3F2FD),\n                                    unselectedIconColor = papMuted, unselectedTextColor = papMuted\n                                )
                             )
                         }
                     }
@@ -487,7 +487,7 @@ private fun ProductScreen(products: List<ProductEntity>, onSave: (ProductEntity)
             OutlinedTextField(value = searchQuery, onValueChange = { searchQuery = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), label = { Text("جست‌وجوی کالا، مدل، رنگ، برند یا بارکد") }, singleLine = true)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(filteredProducts.size.toString() + " کالا", color = papMuted)
-                Button(onClick = { showBranches = false }, colors = ButtonDefaults.buttonColors(containerColor = papGold)) { Text("مدیریت کالا", color = Color.White) }
+                Button(onClick = { showBranches = false }, colors = ButtonDefaults.buttonColors(containerColor = papGold, contentColor = Color.White)) { Text("مدیریت کالا") }
             }
             LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 16.dp)) {
                 filteredProducts.groupBy { it.brand.ifBlank { "بدون برند" } }.toSortedMap().forEach { (brandName, brandItems) ->
