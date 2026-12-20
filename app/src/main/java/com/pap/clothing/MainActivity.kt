@@ -617,6 +617,31 @@ private fun InvoiceHistoryScreen(invoices: List<InvoiceEntity>, customers: List<
                     Text(customer?.name ?: "مشتری ثبت‌نشده", color = papMuted, fontSize = 12.sp)
                     Text("${invoice.total} تومان", color = papGold, fontWeight = FontWeight.Bold)
                     Text(java.text.SimpleDateFormat("yyyy/MM/dd  HH:mm", java.util.Locale("fa")).format(java.util.Date(invoice.createdAt)), color = papMuted, fontSize = 11.sp)
+                    var detailsExpanded by remember(invoice.id) { mutableStateOf(false) }
+                    TextButton(onClick = { detailsExpanded = !detailsExpanded }) {
+                        Text(if (detailsExpanded) "بستن جزئیات فاکتور" else "مشاهده ریز کالاهای فاکتور (${lines.size})")
+                    }
+                    if (detailsExpanded) {
+                        Divider()
+                        if (lines.isEmpty()) {
+                            Text("برای این فاکتور ردیف کالایی ثبت نشده است.", color = papMuted, fontSize = 12.sp)
+                        } else {
+                            lines.forEach { line ->
+                                Row(
+                                    Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(line.productName, fontWeight = FontWeight.Medium)
+                                        Text("${line.quantity} عدد × ${line.unitPrice} تومان", color = papMuted, fontSize = 11.sp)
+                                    }
+                                    Text("${line.quantity.toLong() * line.unitPrice} تومان", color = papGold, fontSize = 12.sp)
+                                }
+                            }
+                            Divider()
+                            Text("جمع فاکتور: ${invoice.total} تومان", fontWeight = FontWeight.Bold)
+                        }
+                    }
                     TextButton(
                         onClick = {
                             val receipt = buildString {
