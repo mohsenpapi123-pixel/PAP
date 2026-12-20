@@ -34,6 +34,7 @@ class PapRepository(private val database: PapDatabase) {
  val products = database.productDao().observeAll()
  val customers = database.customerDao().observeAll()
  val invoices = database.invoiceDao().observeAll()
+ val invoiceLines = database.invoiceDao().observeAllLines()
  val expenses = database.expenseDao().observeAll()
  val totalSales = database.invoiceDao().observeTotalSales()
  val grossProfit = database.invoiceDao().observeGrossProfit()
