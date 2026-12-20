@@ -1,6 +1,8 @@
 package com.pap.clothing
 
 import android.os.Bundle
+import android.content.Context
+import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -52,6 +54,7 @@ fun PapApp() {
     val scope = rememberCoroutineScope()
     var page by remember { mutableStateOf("خانه") }
     var message by remember { mutableStateOf<String?>(null) }
+    var invoiceShareText by remember { mutableStateOf<String?>(null) }
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         MaterialTheme(colorScheme = lightColorScheme(primary = papBlack, secondary = papGold)) {
@@ -155,15 +158,33 @@ fun PapApp() {
                             customers = customers,
                             onSave = { customerId, quantities ->
                                 scope.launch {
+                                    val number = "PAP-${System.currentTimeMillis()}"
+                                    val selectedCustomer = customers.firstOrNull { it.id == customerId }
+                                    val invoiceLinesText = quantities.entries.mapNotNull { (productId, quantity) ->
+                                        products.firstOrNull { it.id == productId }?.let { product ->
+                                            "${product.name} × ${quantity} = ${product.salePrice * quantity} تومان"
+                                        }
+                                    }
+                                    val shareContent = buildString {
+                                        appendLine("پوشاک پاپ | PAP CLOTHING")
+                                        appendLine("فاکتور فروش: $number")
+                                        appendLine("تاریخ: ${java.text.SimpleDateFormat("yyyy/MM/dd HH:mm", java.util.Locale("fa")).format(java.util.Date())}")
+                                        appendLine("مشتری: ${selectedCustomer?.name ?: "مشتری گرامی"}")
+                                        appendLine("--------------------------------")
+                                        invoiceLinesText.forEach { appendLine(it) }
+                                        appendLine("--------------------------------")
+                                        appendLine("مبلغ نهایی: $total تومان")
+                                        appendLine("با تشکر از خرید شما")
+                                    }
                                     runCatching {
-                                        val number = "PAP-${System.currentTimeMillis()}"
                                         repository.recordSale(
                                             invoiceNumber = number,
                                             customerId = customerId,
                                             lines = quantities.map { SaleLineRequest(it.key, it.value) }
                                         )
                                     }.onSuccess {
-                                        message = "فاکتور ثبت شد و موجودی انبار به‌روزرسانی شد."
+                                        invoiceShareText = shareContent
+                                        message = "فاکتور ثبت شد و موجودی انبار به‌روزرسانی شد. می‌توانی آن را در هر برنامه‌ای به اشتراک بگذاری."
                                         page = "خانه"
                                     }.onFailure {
                                         message = it.message ?: "ثبت فاکتور ناموفق بود."
@@ -194,7 +215,23 @@ fun PapApp() {
             message?.let { text ->
                 AlertDialog(
                     onDismissRequest = { message = null },
-                    confirmButton = { TextButton(onClick = { message = null }) { Text("باشه") } },
+                    confirmButton = {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (invoiceShareText != null) {
+                                TextButton(onClick = {
+                                    val intent = Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(Intent.EXTRA_SUBJECT, "فاکتور فروش پوشاک پاپ")
+                                        putExtra(Intent.EXTRA_TEXT, invoiceShareText)
+                                    }
+                                    context.startActivity(Intent.createChooser(intent, "اشتراک‌گذاری فاکتور"))
+                                    invoiceShareText = null
+                                    message = null
+                                }) { Text("اشتراک‌گذاری") }
+                            }
+                            TextButton(onClick = { message = null; invoiceShareText = null }) { Text("باشه") }
+                        }
+                    },
                     title = { Text("پوشاک پاپ") },
                     text = { Text(text) }
                 )
