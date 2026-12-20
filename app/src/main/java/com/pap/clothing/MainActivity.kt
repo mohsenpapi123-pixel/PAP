@@ -901,28 +901,25 @@ private fun ExpenseReportScreen(
         set(java.util.Calendar.MILLISECOND, 0)
     }
     val todayStart = calendar.timeInMillis
+    val tomorrowStart = (calendar.clone() as java.util.Calendar).apply { add(java.util.Calendar.DAY_OF_MONTH, 1) }.timeInMillis
     val monthStart = (calendar.clone() as java.util.Calendar).apply { set(java.util.Calendar.DAY_OF_MONTH, 1) }.timeInMillis
-    val sevenDaysStart = todayStart - 6L * 24L * 60L * 60L * 1000L
-    val filteredInvoices = invoices.filter { invoice ->
-        when (selectedRange) {
-            "امروز" -> invoice.createdAt >= todayStart
-            "۷ روز" -> invoice.createdAt >= sevenDaysStart
-            "ماه جاری" -> invoice.createdAt >= monthStart
-            else -> true
-        }
+    val nextMonthStart = (calendar.clone() as java.util.Calendar).apply {
+        set(java.util.Calendar.DAY_OF_MONTH, 1)
+        add(java.util.Calendar.MONTH, 1)
+    }.timeInMillis
+    val sevenDaysStart = (calendar.clone() as java.util.Calendar).apply { add(java.util.Calendar.DAY_OF_MONTH, -6) }.timeInMillis
+    fun isInSelectedRange(timestamp: Long): Boolean = when (selectedRange) {
+        "امروز" -> timestamp >= todayStart && timestamp < tomorrowStart
+        "۷ روز" -> timestamp >= sevenDaysStart && timestamp < tomorrowStart
+        "ماه جاری" -> timestamp >= monthStart && timestamp < nextMonthStart
+        else -> true
     }
+    val filteredInvoices = invoices.filter { isInSelectedRange(it.createdAt) }
     val selectedSales = filteredInvoices.sumOf { it.total }
     val selectedInvoiceIds = filteredInvoices.mapTo(hashSetOf()) { it.id }
     val selectedGrossProfit = invoiceLines.asSequence().filter { it.invoiceId in selectedInvoiceIds }
         .sumOf { Math.multiplyExact(it.unitPrice - it.unitCost, it.quantity.toLong()) }
-    val filteredExpenses = expenses.filter { expense ->
-        when (selectedRange) {
-            "امروز" -> expense.createdAt >= todayStart
-            "۷ روز" -> expense.createdAt >= sevenDaysStart
-            "ماه جاری" -> expense.createdAt >= monthStart
-            else -> true
-        }
-    }
+    val filteredExpenses = expenses.filter { isInSelectedRange(it.createdAt) }
     val selectedExpenseTotal = filteredExpenses.sumOf { it.amount }
     val selectedNetProfit = selectedGrossProfit - selectedExpenseTotal
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
