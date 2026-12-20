@@ -300,6 +300,7 @@ fun PapApp() {
                         
                         "گزارش" -> ExpenseReportScreen(
                             expenses = expenses,
+                            invoices = invoices,
                             totalSales = totalSales,
                             grossProfit = grossProfit,
                             totalExpenses = totalExpenses,
@@ -642,6 +643,7 @@ private fun InvoiceHistoryScreen(invoices: List<InvoiceEntity>, customers: List<
 @Composable
 private fun ExpenseReportScreen(
     expenses: List<ExpenseEntity>,
+    invoices: List<InvoiceEntity>,
     totalSales: Long,
     grossProfit: Long,
     totalExpenses: Long,
@@ -650,10 +652,39 @@ private fun ExpenseReportScreen(
     var title by remember { mutableStateOf("") }
     var amount by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
+    var selectedRange by remember { mutableStateOf("همه") }
+    val now = System.currentTimeMillis()
+    val calendar = java.util.Calendar.getInstance().apply {
+        timeInMillis = now
+        set(java.util.Calendar.HOUR_OF_DAY, 0)
+        set(java.util.Calendar.MINUTE, 0)
+        set(java.util.Calendar.SECOND, 0)
+        set(java.util.Calendar.MILLISECOND, 0)
+    }
+    val todayStart = calendar.timeInMillis
+    val monthStart = (calendar.clone() as java.util.Calendar).apply { set(java.util.Calendar.DAY_OF_MONTH, 1) }.timeInMillis
+    val sevenDaysStart = todayStart - 6L * 24L * 60L * 60L * 1000L
+    val filteredInvoices = invoices.filter { invoice ->
+        when (selectedRange) {
+            "امروز" -> invoice.createdAt >= todayStart
+            "۷ روز" -> invoice.createdAt >= sevenDaysStart
+            "ماه جاری" -> invoice.createdAt >= monthStart
+            else -> true
+        }
+    }
+    val selectedSales = filteredInvoices.sumOf { it.total }
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         item {
             Text("گزارش مالی", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            MetricCard("مجموع فروش", "$totalSales تومان", Modifier.fillMaxWidth())
+            Text("گزارش فروش بر اساس بازه زمانی", fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf("همه", "امروز", "۷ روز", "ماه جاری").forEach { range ->
+                    FilterChip(selected = selectedRange == range, onClick = { selectedRange = range }, label = { Text(range, fontSize = 11.sp) })
+                }
+            }
+            MetricCard("فروش در بازه انتخابی", "$selectedSales تومان", Modifier.fillMaxWidth())
+            Text("تعداد فاکتور: ${filteredInvoices.size}", color = papMuted, fontSize = 12.sp)
+            MetricCard("مجموع فروش تاکنون", "$totalSales تومان", Modifier.fillMaxWidth())
             MetricCard("سود ناخالص", "$grossProfit تومان", Modifier.fillMaxWidth())
             MetricCard("هزینه‌ها", "$totalExpenses تومان", Modifier.fillMaxWidth())
             MetricCard("سود پس از هزینه‌ها", "${grossProfit - totalExpenses} تومان", Modifier.fillMaxWidth())
