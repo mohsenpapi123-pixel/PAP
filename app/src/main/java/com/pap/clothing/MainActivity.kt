@@ -11,6 +11,8 @@ import android.text.TextPaint
 import androidx.core.content.FileProvider
 import java.io.File
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -123,7 +125,28 @@ fun PapApp() {
     val scope = rememberCoroutineScope()
     var page by remember { mutableStateOf("خانه") }
     var message by remember { mutableStateOf<String?>(null) }
+
     var invoiceShareText by remember { mutableStateOf<String?>(null) }
+    var restoreJsonPending by remember { mutableStateOf<String?>(null) }
+    var showRestoreConfirmation by remember { mutableStateOf(false) }
+
+    val backupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) scope.launch {
+            runCatching {
+                val json = repository.createBackupJson()
+                context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use { it.write(json) }
+                    ?: error("امکان ذخیره فایل پشتیبان وجود ندارد.")
+            }.onSuccess { message = "نسخه پشتیبان با موفقیت ذخیره شد." }
+             .onFailure { message = "پشتیبان‌گیری انجام نشد: \${it.message ?: "خطای نامشخص"}" }
+        }
+    }
+    val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) runCatching {
+            context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                ?: error("خواندن فایل انتخاب‌شده ممکن نیست.")
+        }.onSuccess { restoreJsonPending = it; showRestoreConfirmation = true }
+         .onFailure { message = "خواندن فایل ناموفق بود: \${it.message ?: "خطای نامشخص"}" }
+    }
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         MaterialTheme(colorScheme = lightColorScheme(primary = papBlack, secondary = papGold)) {
@@ -196,6 +219,15 @@ fun PapApp() {
                             item { MenuAction("صدور فاکتور", Icons.Default.AddShoppingCart) { page = "فاکتور" } }
                             item { MenuAction("افزودن کالا به انبار", Icons.Default.AddBox) { page = "انبار" } }
                             item { MenuAction("ثبت مشتری", Icons.Default.PersonAdd) { page = "مشتریان" } }
+
+                            item {
+                                Text("مدیریت پشتیبان اطلاعات", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedButton(onClick = { backupLauncher.launch("PAP-backup-\${System.currentTimeMillis()}.json") }, modifier = Modifier.weight(1f)) { Text("پشتیبان‌گیری") }
+                                    OutlinedButton(onClick = { restoreLauncher.launch(arrayOf("application/json", "text/*", "*/*")) }, modifier = Modifier.weight(1f)) { Text("بازیابی اطلاعات") }
+                                }
+                                Text("بازیابی، اطلاعات فعلی را با اطلاعات فایل پشتیبان جایگزین می‌کند.", color = papMuted, fontSize = 11.sp)
+                            }
                         }
 
                         "انبار" -> ProductScreen(
@@ -280,6 +312,28 @@ fun PapApp() {
                         )
                     }
                 }
+            }
+
+
+            if (showRestoreConfirmation) {
+                AlertDialog(
+                    onDismissRequest = { showRestoreConfirmation = false; restoreJsonPending = null },
+                    title = { Text("تأیید بازیابی اطلاعات") },
+                    text = { Text("با بازیابی این فایل، اطلاعات فعلی کالاها، مشتریان، فاکتورها و هزینه‌ها جایگزین می‌شود. قبل از ادامه، از اطلاعات فعلی نسخه پشتیبان بگیر. ادامه می‌دهی؟") },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            val backup = restoreJsonPending
+                            showRestoreConfirmation = false
+                            restoreJsonPending = null
+                            if (backup != null) scope.launch {
+                                runCatching { repository.restoreBackupJson(backup) }
+                                    .onSuccess { message = "اطلاعات با موفقیت بازیابی شد." }
+                                    .onFailure { message = "بازیابی انجام نشد: \${it.message ?: "فایل نامعتبر است."}" }
+                            }
+                        }) { Text("بله، بازیابی کن") }
+                    },
+                    dismissButton = { TextButton(onClick = { showRestoreConfirmation = false; restoreJsonPending = null }) { Text("انصراف") } }
+                )
             }
 
             message?.let { text ->
