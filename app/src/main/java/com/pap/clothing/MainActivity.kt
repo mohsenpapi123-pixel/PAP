@@ -343,7 +343,24 @@ fun PapApp() {
                             }
                         )
 
-                        "سوابق" -> InvoiceHistoryScreen(invoices = invoices, customers = customers, invoiceLines = { repository.invoiceLines(it) })
+                        "سوابق" -> InvoiceHistoryScreen(
+                            invoices = invoices, customers = customers, products = products,
+                            invoiceLines = { repository.invoiceLines(it) },
+                            onUpdate = { invoiceId, customerId, quantities ->
+                                scope.launch {
+                                    runCatching { repository.updateSale(invoiceId, customerId, quantities.map { SaleLineRequest(it.key, it.value) }) }
+                                        .onSuccess { message = "فاکتور ویرایش شد و موجودی انبار به‌روزرسانی شد." }
+                                        .onFailure { message = it.message ?: "ویرایش فاکتور انجام نشد." }
+                                }
+                            },
+                            onDelete = { invoiceId ->
+                                scope.launch {
+                                    runCatching { repository.deleteSale(invoiceId) }
+                                        .onSuccess { message = "فاکتور حذف شد و کالاها به موجودی انبار برگشتند." }
+                                        .onFailure { message = it.message ?: "حذف فاکتور انجام نشد." }
+                                }
+                            }
+                        )
                         
                         "گزارش" -> ExpenseReportScreen(
                             expenses = expenses,
@@ -718,8 +735,21 @@ private fun InvoiceScreen(
 }
 
 @Composable
-private fun InvoiceHistoryScreen(invoices: List<InvoiceEntity>, customers: List<CustomerEntity>, invoiceLines: (Long) -> kotlinx.coroutines.flow.Flow<List<InvoiceLineEntity>>) {
+private fun InvoiceHistoryScreen(
+    invoices: List<InvoiceEntity>,
+    customers: List<CustomerEntity>,
+    products: List<ProductEntity>,
+    invoiceLines: (Long) -> kotlinx.coroutines.flow.Flow<List<InvoiceLineEntity>>,
+    onUpdate: (Long, Long?, Map<Long, Int>) -> Unit,
+    onDelete: (Long) -> Unit
+) {
     val context = LocalContext.current
+    var editingInvoice by remember { mutableStateOf<InvoiceEntity?>(null) }
+    var deletingInvoice by remember { mutableStateOf<InvoiceEntity?>(null) }
+    val editQuantities = remember { mutableStateMapOf<Long, Int>() }
+    var editCustomerId by remember { mutableStateOf<Long?>(null) }
+    var customerMenu by remember { mutableStateOf(false) }
+
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Text("سوابق فاکتورها", fontSize = 22.sp, fontWeight = FontWeight.Bold)
@@ -741,14 +771,10 @@ private fun InvoiceHistoryScreen(invoices: List<InvoiceEntity>, customers: List<
                     }
                     if (detailsExpanded) {
                         Divider()
-                        if (lines.isEmpty()) {
-                            Text("برای این فاکتور ردیف کالایی ثبت نشده است.", color = papMuted, fontSize = 12.sp)
-                        } else {
+                        if (lines.isEmpty()) Text("برای این فاکتور ردیف کالایی ثبت نشده است.", color = papMuted, fontSize = 12.sp)
+                        else {
                             lines.forEach { line ->
-                                Row(
-                                    Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
+                                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Column(Modifier.weight(1f)) {
                                         Text(line.productName, fontWeight = FontWeight.Medium)
                                         Text("${line.quantity} عدد × ${line.unitPrice} تومان", color = papMuted, fontSize = 11.sp)
@@ -760,8 +786,16 @@ private fun InvoiceHistoryScreen(invoices: List<InvoiceEntity>, customers: List<
                             Text("جمع فاکتور: ${invoice.total} تومان", fontWeight = FontWeight.Bold)
                         }
                     }
-                    TextButton(
-                        onClick = {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = {
+                            editQuantities.clear()
+                            lines.forEach { editQuantities[it.productId] = it.quantity }
+                            editCustomerId = invoice.customerId
+                            editingInvoice = invoice
+                        }) { Text("ویرایش") }
+                        TextButton(onClick = { deletingInvoice = invoice }) { Text("حذف", color = Color(0xFFB3261E)) }
+                        Spacer(Modifier.weight(1f))
+                        TextButton(onClick = {
                             val receipt = buildString {
                                 appendLine("پوشاک پاپ | PAP CLOTHING")
                                 appendLine("فاکتور فروش: ${invoice.invoiceNumber}")
@@ -774,12 +808,69 @@ private fun InvoiceHistoryScreen(invoices: List<InvoiceEntity>, customers: List<
                                 appendLine("با تشکر از خرید شما")
                             }
                             runCatching { shareInvoicePdf(context, invoice.invoiceNumber, receipt) }
-                                .onFailure { /* Keep the invoice in history if sharing is unavailable. */ }
-                        }
-                    ) { Text("اشتراک‌گذاری فاکتور") }
+                        }) { Text("اشتراک‌گذاری") }
+                    }
                 }
             }
         }
+    }
+
+    editingInvoice?.let { invoice ->
+        AlertDialog(
+            onDismissRequest = { editingInvoice = null },
+            title = { Text("ویرایش فاکتور ${invoice.invoiceNumber}") },
+            text = {
+                Column(Modifier.fillMaxWidth()) {
+                    Box {
+                        OutlinedButton(onClick = { customerMenu = true }, modifier = Modifier.fillMaxWidth()) {
+                            Text(customers.firstOrNull { it.id == editCustomerId }?.name ?: "بدون مشتری")
+                        }
+                        DropdownMenu(expanded = customerMenu, onDismissRequest = { customerMenu = false }) {
+                            DropdownMenuItem(text = { Text("بدون مشتری") }, onClick = { editCustomerId = null; customerMenu = false })
+                            customers.forEach { customer ->
+                                DropdownMenuItem(text = { Text(customer.name) }, onClick = { editCustomerId = customer.id; customerMenu = false })
+                            }
+                        }
+                    }
+                    Text("تعداد کالاها را تغییر بده:", Modifier.padding(top = 10.dp), fontWeight = FontWeight.SemiBold)
+                    LazyColumn(Modifier.heightIn(max = 320.dp)) {
+                        items(products, key = { it.id }) { product ->
+                            val quantity = editQuantities[product.id] ?: 0
+                            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(product.name, fontWeight = FontWeight.Medium)
+                                    Text("${product.salePrice} تومان • موجودی فعلی: ${product.stock}", color = papMuted, fontSize = 10.sp)
+                                }
+                                IconButton(onClick = { if (quantity <= 1) editQuantities.remove(product.id) else editQuantities[product.id] = quantity - 1 }) { Icon(Icons.Default.Remove, contentDescription = "کاهش") }
+                                Text(quantity.toString())
+                                IconButton(onClick = {
+                                    val maxAllowed = product.stock + quantity
+                                    if (quantity < maxAllowed) editQuantities[product.id] = quantity + 1
+                                }) { Icon(Icons.Default.Add, contentDescription = "افزایش") }
+                            }
+                        }
+                    }
+                    Text("مبلغ جدید: ${products.sumOf { it.salePrice * (editQuantities[it.id] ?: 0).toLong() }} تومان", color = papGold, fontWeight = FontWeight.Bold)
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = editQuantities.values.any { it > 0 }, onClick = {
+                    onUpdate(invoice.id, editCustomerId, editQuantities.filterValues { it > 0 }.toMap())
+                    editingInvoice = null
+                }) { Text("ذخیره تغییرات") }
+            },
+            dismissButton = { TextButton(onClick = { editingInvoice = null }) { Text("انصراف") } }
+        )
+    }
+
+    deletingInvoice?.let { invoice ->
+        AlertDialog(
+            onDismissRequest = { deletingInvoice = null },
+            title = { Text("حذف فاکتور") },
+            text = { Text("فاکتور ${invoice.invoiceNumber} حذف شود؟ کالاهای این فاکتور، در صورت وجود در انبار، به موجودی برمی‌گردند.") },
+            confirmButton = { TextButton(onClick = { onDelete(invoice.id); deletingInvoice = null }) { Text("بله، حذف شود", color = Color(0xFFB3261E)) } },
+            dismissButton = { TextButton(onClick = { deletingInvoice = null }) { Text("انصراف") } }
+        )
     }
 }
 
