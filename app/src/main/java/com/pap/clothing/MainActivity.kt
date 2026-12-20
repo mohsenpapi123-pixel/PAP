@@ -747,6 +747,7 @@ private fun InvoiceHistoryScreen(
     var editingInvoice by remember { mutableStateOf<InvoiceEntity?>(null) }
     var deletingInvoice by remember { mutableStateOf<InvoiceEntity?>(null) }
     val editQuantities = remember { mutableStateMapOf<Long, Int>() }
+    val originalQuantities = remember { mutableStateMapOf<Long, Int>() }
     var editCustomerId by remember { mutableStateOf<Long?>(null) }
     var customerMenu by remember { mutableStateOf(false) }
 
@@ -789,7 +790,8 @@ private fun InvoiceHistoryScreen(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                         TextButton(onClick = {
                             editQuantities.clear()
-                            lines.forEach { editQuantities[it.productId] = it.quantity }
+                            originalQuantities.clear()
+                            lines.forEach { editQuantities[it.productId] = it.quantity; originalQuantities[it.productId] = it.quantity }
                             editCustomerId = invoice.customerId
                             editingInvoice = invoice
                         }) { Text("ویرایش") }
@@ -844,7 +846,7 @@ private fun InvoiceHistoryScreen(
                                 IconButton(onClick = { if (quantity <= 1) editQuantities.remove(product.id) else editQuantities[product.id] = quantity - 1 }) { Icon(Icons.Default.Remove, contentDescription = "کاهش") }
                                 Text(quantity.toString())
                                 IconButton(onClick = {
-                                    val maxAllowed = product.stock + quantity
+                                    val maxAllowed = product.stock + (originalQuantities[product.id] ?: 0)
                                     if (quantity < maxAllowed) editQuantities[product.id] = quantity + 1
                                 }) { Icon(Icons.Default.Add, contentDescription = "افزایش") }
                             }
