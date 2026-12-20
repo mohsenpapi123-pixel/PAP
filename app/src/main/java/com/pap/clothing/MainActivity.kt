@@ -45,6 +45,7 @@ fun PapApp() {
     val products by repository.products.collectAsState(initial = emptyList())
     val customers by repository.customers.collectAsState(initial = emptyList())
     val invoices by repository.invoices.collectAsState(initial = emptyList())
+    val expenses by repository.expenses.collectAsState(initial = emptyList())
     val totalSales by repository.totalSales.collectAsState(initial = 0L)
     val grossProfit by repository.grossProfit.collectAsState(initial = 0L)
     val totalExpenses by repository.totalExpenses.collectAsState(initial = 0L)
@@ -168,17 +169,19 @@ fun PapApp() {
                             }
                         )
 
-                        "گزارش" -> Column(
-                            Modifier.fillMaxSize().padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Text("گزارش مالی", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                            MetricCard("مجموع فروش", "$totalSales تومان", Modifier.fillMaxWidth())
-                            MetricCard("سود ناخالص", "$grossProfit تومان", Modifier.fillMaxWidth())
-                            MetricCard("هزینه‌های ثبت‌شده", "$totalExpenses تومان", Modifier.fillMaxWidth())
-                            MetricCard("سود پس از هزینه‌ها", "${grossProfit - totalExpenses} تومان", Modifier.fillMaxWidth())
-                            Text("این گزارش بر اساس فاکتورهای ثبت‌شده در پایگاه داده محاسبه می‌شود.", color = papMuted, fontSize = 12.sp)
-                        }
+                        "گزارش" -> ExpenseReportScreen(
+                            expenses = expenses,
+                            totalSales = totalSales,
+                            grossProfit = grossProfit,
+                            totalExpenses = totalExpenses,
+                            onAddExpense = { title, amount, note ->
+                                scope.launch {
+                                    runCatching { repository.addExpense(ExpenseEntity(title = title, amount = amount, createdAt = System.currentTimeMillis(), note = note)) }
+                                        .onSuccess { message = "هزینه ذخیره شد." }
+                                        .onFailure { message = it.message ?: "ذخیره هزینه انجام نشد." }
+                                }
+                            }
+                        )
                     }
                 }
             }
@@ -386,6 +389,53 @@ private fun InvoiceScreen(
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(containerColor = papGold, contentColor = papBlack)
                 ) { Text("ثبت فاکتور و کسر از انبار") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExpenseReportScreen(
+    expenses: List<ExpenseEntity>,
+    totalSales: Long,
+    grossProfit: Long,
+    totalExpenses: Long,
+    onAddExpense: (String, Long, String) -> Unit
+) {
+    var title by remember { mutableStateOf("") }
+    var amount by remember { mutableStateOf("") }
+    var note by remember { mutableStateOf("") }
+    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        item {
+            Text("گزارش مالی", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            MetricCard("مجموع فروش", "$totalSales تومان", Modifier.fillMaxWidth())
+            MetricCard("سود ناخالص", "$grossProfit تومان", Modifier.fillMaxWidth())
+            MetricCard("هزینه‌ها", "$totalExpenses تومان", Modifier.fillMaxWidth())
+            MetricCard("سود پس از هزینه‌ها", "${grossProfit - totalExpenses} تومان", Modifier.fillMaxWidth())
+            Spacer(Modifier.height(8.dp))
+            Text("ثبت هزینه جدید", fontWeight = FontWeight.Bold)
+            FormField(title, { title = it }, "عنوان هزینه")
+            FormField(amount, { amount = it }, "مبلغ به تومان", numeric = true)
+            FormField(note, { note = it }, "توضیحات (اختیاری)")
+            Button(
+                onClick = {
+                    onAddExpense(title.trim(), amount.toLong(), note.trim())
+                    title = ""; amount = ""; note = ""
+                },
+                enabled = title.isNotBlank() && (amount.toLongOrNull() ?: 0) > 0,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = papBlack)
+            ) { Text("ثبت هزینه", color = papGold) }
+            Spacer(Modifier.height(8.dp))
+            Text("هزینه‌های ثبت‌شده", fontWeight = FontWeight.Bold)
+        }
+        items(expenses, key = { it.id }) { expense ->
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp)) {
+                    Text(expense.title, fontWeight = FontWeight.Bold)
+                    Text("${expense.amount} تومان", color = papGold)
+                    if (expense.note.isNotBlank()) Text(expense.note, color = papMuted, fontSize = 12.sp)
+                }
             }
         }
     }
