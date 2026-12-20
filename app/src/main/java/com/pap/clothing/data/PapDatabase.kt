@@ -127,6 +127,17 @@ class PapRepository(private val database: PapDatabase) {
   }
  }
 
+
+ suspend fun updateProduct(product: ProductEntity) {
+  require(product.id > 0 && product.name.isNotBlank()) { "اطلاعات کالا معتبر نیست." }
+  require(product.purchasePrice >= 0 && product.salePrice >= 0 && product.stock >= 0) { "قیمت و موجودی نمی‌توانند منفی باشند." }
+  check(database.productDao().update(product.id, product.name, product.model, product.color, product.size, product.brand, product.barcode, product.purchasePrice, product.salePrice, product.stock) == 1) { "کالا پیدا نشد." }
+ }
+ suspend fun updateCustomer(customer: CustomerEntity) {
+  require(customer.id > 0 && customer.name.isNotBlank() && customer.phone.isNotBlank()) { "نام و موبایل مشتری الزامی است." }
+  check(database.customerDao().update(customer.id, customer.name, customer.phone, customer.address, customer.identity, customer.note) == 1) { "مشتری پیدا نشد." }
+ }
+
  suspend fun deleteProduct(id: Long) { database.productDao().deleteById(id) }
  suspend fun deleteCustomer(id: Long) { database.customerDao().deleteById(id) }
  suspend fun deleteExpense(id: Long) { database.expenseDao().deleteById(id) }
