@@ -244,6 +244,7 @@ fun PapApp() {
 
                         "مشتریان" -> CustomerScreen(
                             customers = customers,
+                            invoices = invoices,
                             onDelete = { id -> scope.launch { runCatching { repository.deleteCustomer(id) }.onSuccess { message = "مشتری حذف شد." }.onFailure { message = it.message ?: "حذف مشتری انجام نشد." } } },
                             onSave = { customer ->
                                 scope.launch {
@@ -454,7 +455,8 @@ private fun ProductScreen(products: List<ProductEntity>, onSave: (ProductEntity)
 }
 
 @Composable
-private fun CustomerScreen(customers: List<CustomerEntity>, onSave: (CustomerEntity) -> Unit, onDelete: (Long) -> Unit) {
+private fun CustomerScreen(customers: List<CustomerEntity>, invoices: List<InvoiceEntity>, onSave: (CustomerEntity) -> Unit, onDelete: (Long) -> Unit) {
+    var expandedHistoryId by remember { mutableStateOf<Long?>(null) }
     var name by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
     var address by remember { mutableStateOf("") }
@@ -496,9 +498,30 @@ private fun CustomerScreen(customers: List<CustomerEntity>, onSave: (CustomerEnt
                         if (c.address.isNotBlank()) Text(c.address, color = papMuted, fontSize = 12.sp)
                         if (c.identity.isNotBlank()) Text("شناسه: ${c.identity}", color = papMuted, fontSize = 11.sp)
                         if (c.note.isNotBlank()) Text(c.note, color = papMuted, fontSize = 11.sp)
-                        Row {
+                        val customerInvoices = invoices.filter { it.customerId == c.id }.sortedByDescending { it.createdAt }
+                        val customerTotal = customerInvoices.sumOf { it.total }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = { expandedHistoryId = if (expandedHistoryId == c.id) null else c.id }) {
+                                Text(if (expandedHistoryId == c.id) "بستن سوابق" else "سوابق خرید (${customerInvoices.size})")
+                            }
+                            Spacer(Modifier.weight(1f))
                             TextButton(onClick = { editingId = c.id; name = c.name; phone = c.phone; address = c.address; identity = c.identity; note = c.note }) { Text("ویرایش") }
                             TextButton(onClick = { onDelete(c.id) }) { Text("حذف مشتری", color = Color(0xFFB3261E)) }
+                        }
+                        if (expandedHistoryId == c.id) {
+                            Divider()
+                            Text("مجموع خرید: ${customerTotal} تومان", color = papGold, fontWeight = FontWeight.Bold)
+                            if (customerInvoices.isEmpty()) {
+                                Text("هنوز فاکتوری برای این مشتری ثبت نشده است.", color = papMuted, fontSize = 12.sp)
+                            } else {
+                                customerInvoices.forEach { invoice ->
+                                    Column(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+                                        Text("فاکتور ${invoice.invoiceNumber}", fontWeight = FontWeight.Medium)
+                                        Text("تاریخ: ${java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT, java.util.Locale("fa", "IR")).format(java.util.Date(invoice.createdAt))}", color = papMuted, fontSize = 11.sp)
+                                        Text("مبلغ: ${invoice.total} تومان", color = papGold, fontSize = 12.sp)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
