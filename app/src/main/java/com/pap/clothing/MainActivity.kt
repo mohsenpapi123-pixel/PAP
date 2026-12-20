@@ -2,6 +2,14 @@ package com.pap.clothing
 
 import android.os.Bundle
 import android.content.Intent
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.graphics.pdf.PdfDocument
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
+import androidx.core.content.FileProvider
+import java.io.File
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -30,6 +38,68 @@ import kotlinx.coroutines.launch
 private val papBlack = Color(0xFF111111)
 private val papGold = Color(0xFFD6AE55)
 private val papMuted = Color(0xFF77736B)
+
+private fun shareInvoicePdf(context: android.content.Context, invoiceNumber: String, receiptText: String) {
+    val directory = File(context.cacheDir, "invoices").apply { mkdirs() }
+    val safeName = invoiceNumber.replace(Regex("[^A-Za-z0-9_-]"), "_")
+    val file = File(directory, "$safeName.pdf")
+    val pageWidth = 595
+    val margin = 42
+    val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.rgb(35, 35, 35)
+        textSize = 14f
+        typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+    }
+    val layout = StaticLayout.Builder.obtain(
+        receiptText, 0, receiptText.length, textPaint, pageWidth - margin * 2
+    ).setAlignment(Layout.Alignment.ALIGN_NORMAL)
+        .setTextDirection(android.text.TextDirectionHeuristics.RTL)
+        .setLineSpacing(7f, 1.15f)
+        .build()
+    val pageHeight = maxOf(842, layout.height + margin * 2 + 70)
+    val document = PdfDocument()
+    try {
+        val page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, 1).create())
+        val canvas = page.canvas
+        canvas.drawColor(android.graphics.Color.WHITE)
+        val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.rgb(17, 17, 17)
+            style = Paint.Style.FILL
+        }
+        canvas.drawRect(0f, 0f, pageWidth.toFloat(), 112f, headerPaint)
+        val logoPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.rgb(214, 174, 85)
+            textSize = 30f
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
+        canvas.drawText("PAP", pageWidth / 2f, 48f, logoPaint)
+        val subtitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE
+            textSize = 15f
+            textAlign = Paint.Align.CENTER
+        }
+        canvas.drawText("CLOTHING  |  پوشاک پاپ", pageWidth / 2f, 78f, subtitlePaint)
+        canvas.save()
+        canvas.translate(margin.toFloat(), 142f)
+        layout.draw(canvas)
+        canvas.restore()
+        document.finishPage(page)
+        file.outputStream().use { document.writeTo(it) }
+    } finally {
+        document.close()
+    }
+    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+        type = "application/pdf"
+        putExtra(Intent.EXTRA_SUBJECT, "فاکتور فروش $invoiceNumber")
+        putExtra(Intent.EXTRA_STREAM, uri)
+        clipData = android.content.ClipData.newUri(context.contentResolver, "فاکتور فروش", uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    context.startActivity(Intent.createChooser(sendIntent, "اشتراک‌گذاری فاکتور PDF"))
+}
+
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -219,12 +289,8 @@ fun PapApp() {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (invoiceShareText != null) {
                                 TextButton(onClick = {
-                                    val intent = Intent(Intent.ACTION_SEND).apply {
-                                        type = "text/plain"
-                                        putExtra(Intent.EXTRA_SUBJECT, "فاکتور فروش پوشاک پاپ")
-                                        putExtra(Intent.EXTRA_TEXT, invoiceShareText)
-                                    }
-                                    context.startActivity(Intent.createChooser(intent, "اشتراک‌گذاری فاکتور"))
+                                    runCatching { shareInvoicePdf(context, "PAP-invoice", invoiceShareText.orEmpty()) }
+                                        .onFailure { message = "ساخت PDF انجام نشد: ${it.message ?: "خطای نامشخص"}" }
                                     invoiceShareText = null
                                     message = null
                                 }) { Text("اشتراک‌گذاری") }
@@ -469,12 +535,8 @@ private fun InvoiceHistoryScreen(invoices: List<InvoiceEntity>, customers: List<
                                 appendLine("مبلغ نهایی: ${invoice.total} تومان")
                                 appendLine("با تشکر از خرید شما")
                             }
-                            val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_SUBJECT, "فاکتور فروش ${invoice.invoiceNumber}")
-                                putExtra(Intent.EXTRA_TEXT, receipt)
-                            }
-                            context.startActivity(Intent.createChooser(sendIntent, "اشتراک‌گذاری فاکتور"))
+                            runCatching { shareInvoicePdf(context, invoice.invoiceNumber, receipt) }
+                                .onFailure { /* Keep the invoice in history if sharing is unavailable. */ }
                         }
                     ) { Text("اشتراک‌گذاری فاکتور") }
                 }
