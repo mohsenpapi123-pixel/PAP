@@ -75,7 +75,7 @@ class MainActivity:ComponentActivity(){
       }
       "انبار"->Column(Modifier.padding(16.dp)){
        Text("انبار پوشاک",fontSize=22.sp,fontWeight=FontWeight.Bold)
-       LazyColumn{items(stockItems.toList()){p->Card(Modifier.fillMaxWidth().padding(vertical=5.dp)){Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(p.name,fontWeight=FontWeight.Bold);Text("${p.shade} • سایز ${p.size} • ${p.price} تومان",color=muted,fontSize=12.sp)};Text("${p.stock} عدد",fontWeight=FontWeight.Bold)}}}}
+       LazyColumn{items(stockItems.toList()){p->Card(Modifier.fillMaxWidth().padding(vertical=5.dp)){Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text("${p.name}",fontWeight=FontWeight.Bold);Text("${p.shade} • سایز ${p.size} • ${p.price} تومان",color=muted,fontSize=12.sp)};Text("${p.stock} عدد",fontWeight=FontWeight.Bold)}}}}
       }
       "فاکتور"->Invoice(stockItems,customers){total->sales+=total;count++;page="خانه"}
       "مشتریان"->CustomerDirectory(customers)
@@ -141,13 +141,41 @@ class MainActivity:ComponentActivity(){
  }
 }
 
+@Composable fun PapInvoiceLetterhead(){
+ Card(
+  modifier=Modifier.fillMaxWidth(),
+  colors=CardDefaults.cardColors(containerColor=black),
+  shape=MaterialTheme.shapes.large
+ ){
+  Row(
+   Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=18.dp),
+   verticalAlignment=Alignment.CenterVertically,
+   horizontalArrangement=Arrangement.SpaceBetween
+  ){
+   Column(horizontalAlignment=Alignment.Start){
+    Text("PAP",color=gold,fontSize=30.sp,fontWeight=FontWeight.Black,letterSpacing=3.sp)
+    Text("CLOTHING",color=Color.White,fontSize=9.sp,fontWeight=FontWeight.Medium,letterSpacing=2.sp)
+   }
+   Column(horizontalAlignment=Alignment.End){
+    Text("پوشاک پاپ",color=Color.White,fontSize=20.sp,fontWeight=FontWeight.Bold)
+    Text("استایل خاص، انتخاب خاص",color=gold,fontSize=11.sp)
+   }
+  }
+  Box(Modifier.fillMaxWidth().height(3.dp).background(gold))
+ }
+}
+
 @Composable fun Invoice(products:List<Item>,customers:List<Customer>,done:(Long)->Unit){
  val qty=remember{mutableStateMapOf<String,Int>()}
  var showCustomers by remember{mutableStateOf(false)}
  var selectedCustomer by remember{mutableStateOf<Customer?>(null)}
  val total=products.sumOf{(qty[it.name]?:0)*it.price}
  Column(Modifier.fillMaxSize().padding(16.dp)){
-  Text("صدور فاکتور",fontSize=22.sp,fontWeight=FontWeight.Bold)
+  PapInvoiceLetterhead()
+  Row(Modifier.fillMaxWidth().padding(top=12.dp,bottom=4.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+   Text("فاکتور فروش",fontSize=21.sp,fontWeight=FontWeight.Bold)
+   Text("PAP  •  فروشگاه پوشاک",color=muted,fontSize=11.sp)
+  }
   Card(Modifier.fillMaxWidth().padding(vertical=8.dp)){
    Column(Modifier.padding(12.dp)){
     Text("مشخصات خریدار",fontWeight=FontWeight.Bold)
