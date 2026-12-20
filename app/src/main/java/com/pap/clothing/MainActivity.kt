@@ -1,7 +1,6 @@
 package com.pap.clothing
 
 import android.os.Bundle
-import android.content.Context
 import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -194,7 +193,7 @@ fun PapApp() {
                             }
                         )
 
-                        "سوابق" -> InvoiceHistoryScreen(invoices = invoices, customers = customers)
+                        "سوابق" -> InvoiceHistoryScreen(invoices = invoices, customers = customers, invoiceLines = { repository.invoiceLines(it) })
                         
                         "گزارش" -> ExpenseReportScreen(
                             expenses = expenses,
@@ -440,7 +439,7 @@ private fun InvoiceScreen(
 }
 
 @Composable
-private fun InvoiceHistoryScreen(invoices: List<InvoiceEntity>, customers: List<CustomerEntity>) {
+private fun InvoiceHistoryScreen(invoices: List<InvoiceEntity>, customers: List<CustomerEntity>, invoiceLines: (Long) -> kotlinx.coroutines.flow.Flow<List<InvoiceLineEntity>>) {
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Text("سوابق فاکتورها", fontSize = 22.sp, fontWeight = FontWeight.Bold)
@@ -449,12 +448,34 @@ private fun InvoiceHistoryScreen(invoices: List<InvoiceEntity>, customers: List<
         if (invoices.isEmpty()) item { Text("هنوز فاکتوری ثبت نشده است.", color = papMuted) }
         items(invoices, key = { it.id }) { invoice ->
             val customer = customers.firstOrNull { it.id == invoice.customerId }
+            val lines by invoiceLines(invoice.id).collectAsState(initial = emptyList())
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp)) {
                     Text(invoice.invoiceNumber, fontWeight = FontWeight.Bold)
                     Text(customer?.name ?: "مشتری ثبت‌نشده", color = papMuted, fontSize = 12.sp)
                     Text("${invoice.total} تومان", color = papGold, fontWeight = FontWeight.Bold)
                     Text(java.text.SimpleDateFormat("yyyy/MM/dd  HH:mm", java.util.Locale("fa")).format(java.util.Date(invoice.createdAt)), color = papMuted, fontSize = 11.sp)
+                    TextButton(
+                        onClick = {
+                            val receipt = buildString {
+                                appendLine("پوشاک پاپ | PAP CLOTHING")
+                                appendLine("فاکتور فروش: ${invoice.invoiceNumber}")
+                                appendLine("تاریخ: ${java.text.SimpleDateFormat("yyyy/MM/dd HH:mm", java.util.Locale("fa")).format(java.util.Date(invoice.createdAt))}")
+                                appendLine("مشتری: ${customer?.name ?: "مشتری گرامی"}")
+                                appendLine("--------------------------------")
+                                lines.forEach { appendLine("${it.productName} × ${it.quantity} = ${it.unitPrice * it.quantity} تومان") }
+                                appendLine("--------------------------------")
+                                appendLine("مبلغ نهایی: ${invoice.total} تومان")
+                                appendLine("با تشکر از خرید شما")
+                            }
+                            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_SUBJECT, "فاکتور فروش ${invoice.invoiceNumber}")
+                                putExtra(Intent.EXTRA_TEXT, receipt)
+                            }
+                            context.startActivity(Intent.createChooser(sendIntent, "اشتراک‌گذاری فاکتور"))
+                        }
+                    ) { Text("اشتراک‌گذاری فاکتور") }
                 }
             }
         }
