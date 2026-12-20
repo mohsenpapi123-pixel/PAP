@@ -15,6 +15,9 @@ interface ProductDao {
  suspend fun update(id: Long, name: String, model: String, color: String, size: String, brand: String, barcode: String?, purchasePrice: Long, salePrice: Long, stock: Int): Int
  @Query("UPDATE products SET stock = stock - :quantity WHERE id = :productId AND stock >= :quantity")
  suspend fun decreaseStock(productId: Long, quantity: Int): Int
+ @Query("SELECT * FROM products ORDER BY id") suspend fun getAll(): List<ProductEntity>
+ @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertAll(items: List<ProductEntity>)
+ @Query("DELETE FROM products") suspend fun clearAll()
  @Query("DELETE FROM products WHERE id = :id") suspend fun deleteById(id: Long): Int
 }
 @Dao
@@ -24,6 +27,9 @@ interface CustomerDao {
  @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insert(customer: CustomerEntity): Long
  @Query("UPDATE customers SET name=:name, phone=:phone, address=:address, identity=:identity, note=:note WHERE id=:id")
  suspend fun update(id: Long, name: String, phone: String, address: String, identity: String, note: String): Int
+ @Query("SELECT * FROM customers ORDER BY id") suspend fun getAll(): List<CustomerEntity>
+ @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertAll(items: List<CustomerEntity>)
+ @Query("DELETE FROM customers") suspend fun clearAll()
  @Query("DELETE FROM customers WHERE id = :id") suspend fun deleteById(id: Long): Int
 }
 @Dao
@@ -34,11 +40,20 @@ interface InvoiceDao {
  @Query("SELECT COALESCE(SUM((unitPrice - unitCost) * quantity), 0) FROM invoice_lines") fun observeGrossProfit(): Flow<Long>
  @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertInvoice(invoice: InvoiceEntity): Long
  @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertLines(lines: List<InvoiceLineEntity>)
+ @Query("SELECT * FROM invoices ORDER BY id") suspend fun getAllInvoices(): List<InvoiceEntity>
+ @Query("SELECT * FROM invoice_lines ORDER BY id") suspend fun getAllLines(): List<InvoiceLineEntity>
+ @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertInvoices(items: List<InvoiceEntity>)
+ @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertAllLines(items: List<InvoiceLineEntity>)
+ @Query("DELETE FROM invoice_lines") suspend fun clearLines()
+ @Query("DELETE FROM invoices") suspend fun clearInvoices()
 }
 @Dao
 interface ExpenseDao {
  @Query("SELECT * FROM expenses ORDER BY createdAt DESC") fun observeAll(): Flow<List<ExpenseEntity>>
  @Query("SELECT COALESCE(SUM(amount), 0) FROM expenses") fun observeTotalExpenses(): Flow<Long>
  @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insert(expense: ExpenseEntity): Long
+ @Query("SELECT * FROM expenses ORDER BY id") suspend fun getAll(): List<ExpenseEntity>
+ @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertAll(items: List<ExpenseEntity>)
+ @Query("DELETE FROM expenses") suspend fun clearAll()
  @Query("DELETE FROM expenses WHERE id = :id") suspend fun deleteById(id: Long): Int
 }
