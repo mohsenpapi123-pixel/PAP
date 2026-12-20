@@ -561,8 +561,8 @@ private fun ProductScreen(products: List<ProductEntity>, onSave: (ProductEntity)
                     },
                     enabled = name.isNotBlank() && cost.toLongOrNull() != null && price.toLongOrNull() != null && stock.toIntOrNull() != null && (cost.toLongOrNull() ?: -1) >= 0 && (price.toLongOrNull() ?: -1) >= 0 && (stock.toIntOrNull() ?: -1) >= 0,
                     modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = papBlack)
-                ) { Text(if (editingId > 0) "ذخیره تغییرات کالا" else "ذخیره کالا", color = papGold) }
+                    colors = ButtonDefaults.buttonColors(containerColor = papGold, contentColor = Color.White)
+                ) { Text(if (editingId > 0) "ذخیره تغییرات کالا" else "ذخیره کالا") }
                 if (editingId > 0) TextButton(onClick = { editingId = 0L; name = ""; model = ""; color = ""; size = ""; brand = ""; barcode = ""; cost = ""; price = ""; stock = "" }) { Text("لغو ویرایش") }
                 Spacer(Modifier.height(16.dp))
                 Text("نتایج جست‌وجو (${filteredProducts.size} از ${products.size})", fontWeight = FontWeight.Bold)
