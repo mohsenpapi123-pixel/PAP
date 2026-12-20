@@ -69,6 +69,46 @@ class PapRepository(private val database: PapDatabase) {
  }
 
 
+ suspend fun updateSale(invoiceId: Long, customerId: Long?, lines: List<SaleLineRequest>) {
+  require(lines.isNotEmpty()) { "فاکتور باید حداقل یک کالا داشته باشد." }
+  require(lines.all { it.quantity > 0 }) { "تعداد کالا باید بیشتر از صفر باشد." }
+  require(lines.map { it.productId }.distinct().size == lines.size) { "هر کالا باید فقط یک ردیف در فاکتور داشته باشد." }
+  database.withTransaction {
+   val productDao = database.productDao()
+   val invoiceDao = database.invoiceDao()
+   check(invoiceDao.getAllInvoices().any { it.id == invoiceId }) { "فاکتور پیدا نشد." }
+   if (customerId != null) check(database.customerDao().findById(customerId) != null) { "مشتری انتخاب‌شده پیدا نشد." }
+   val oldLines = invoiceDao.getLines(invoiceId)
+   oldLines.forEach { old -> productDao.increaseStock(old.productId, old.quantity) }
+   val snapshots = lines.map { request ->
+    val product = productDao.findById(request.productId) ?: error("یکی از کالاهای فاکتور پیدا نشد؛ ابتدا کالا را به انبار برگردان.")
+    check(product.stock >= request.quantity) { "موجودی ${product.name} کافی نیست." }
+    product to request.quantity
+   }
+   val total = snapshots.sumOf { (product, quantity) -> Math.multiplyExact(product.salePrice, quantity.toLong()) }
+   snapshots.forEach { (product, quantity) ->
+    check(productDao.decreaseStock(product.id, quantity) == 1) { "موجودی ${product.name} هنگام ویرایش تغییر کرده است." }
+   }
+   invoiceDao.deleteLines(invoiceId)
+   invoiceDao.insertLines(snapshots.map { (product, quantity) ->
+    InvoiceLineEntity(invoiceId=invoiceId, productId=product.id, productName=product.name, quantity=quantity, unitPrice=product.salePrice, unitCost=product.purchasePrice)
+   })
+   check(invoiceDao.updateInvoice(invoiceId, customerId, total) == 1) { "به‌روزرسانی فاکتور انجام نشد." }
+  }
+ }
+
+ suspend fun deleteSale(invoiceId: Long) {
+  database.withTransaction {
+   val invoiceDao = database.invoiceDao()
+   check(invoiceDao.getAllInvoices().any { it.id == invoiceId }) { "فاکتور پیدا نشد." }
+   invoiceDao.getLines(invoiceId).forEach { line ->
+    database.productDao().increaseStock(line.productId, line.quantity)
+   }
+   invoiceDao.deleteLines(invoiceId)
+   check(invoiceDao.deleteInvoice(invoiceId) == 1) { "حذف فاکتور انجام نشد." }
+  }
+ }
+
  suspend fun createBackupJson(): String = database.withTransaction {
   val root = JSONObject().put("format", "PAP_BACKUP").put("version", 1)
   root.put("products", JSONArray().also { a -> database.productDao().getAll().forEach { p ->
