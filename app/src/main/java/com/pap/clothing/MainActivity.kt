@@ -440,6 +440,7 @@ private fun InvoiceScreen(
 
 @Composable
 private fun InvoiceHistoryScreen(invoices: List<InvoiceEntity>, customers: List<CustomerEntity>, invoiceLines: (Long) -> kotlinx.coroutines.flow.Flow<List<InvoiceLineEntity>>) {
+    val context = LocalContext.current
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Text("سوابق فاکتورها", fontSize = 22.sp, fontWeight = FontWeight.Bold)
