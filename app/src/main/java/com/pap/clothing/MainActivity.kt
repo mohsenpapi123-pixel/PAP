@@ -622,8 +622,8 @@ private fun CustomerScreen(customers: List<CustomerEntity>, invoices: List<Invoi
                     },
                     enabled = name.isNotBlank() && phone.isNotBlank(),
                     modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = papBlack)
-                ) { Text(if (editingId > 0) "ذخیره تغییرات مشتری" else "ذخیره مشتری", color = papGold) }
+                    colors = ButtonDefaults.buttonColors(containerColor = papGold, contentColor = Color.White)
+                ) { Text(if (editingId > 0) "ذخیره تغییرات مشتری" else "ذخیره مشتری") }
                 if (editingId > 0) TextButton(onClick = { editingId = 0L; name = ""; phone = ""; address = ""; identity = ""; note = "" }) { Text("لغو ویرایش") }
                 Spacer(Modifier.height(14.dp))
                 Text("نتایج جست‌وجو (${filteredCustomers.size} از ${customers.size})", fontWeight = FontWeight.Bold)
@@ -950,8 +950,8 @@ private fun ExpenseReportScreen(
                 },
                 enabled = title.isNotBlank() && (amount.toLongOrNull() ?: 0) > 0,
                 modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(containerColor = papBlack)
-            ) { Text("ثبت هزینه", color = papGold) }
+                colors = ButtonDefaults.buttonColors(containerColor = papGold, contentColor = Color.White)
+            ) { Text("ثبت هزینه") }
             Spacer(Modifier.height(8.dp))
             Text("هزینه‌های ثبت‌شده", fontWeight = FontWeight.Bold)
         }
