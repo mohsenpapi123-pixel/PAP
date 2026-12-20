@@ -150,7 +150,14 @@ fun PapApp() {
     }
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        MaterialTheme(colorScheme = lightColorScheme(\n            primary = papGold, onPrimary = Color.White,\n            secondary = Color(0xFF0D47A1), onSecondary = Color.White,\n            background = Color.White, onBackground = Color(0xFF1F2937),\n            surface = Color.White, onSurface = Color(0xFF1F2937),\n            surfaceVariant = Color(0xFFF1F5F9), onSurfaceVariant = papMuted,\n            outline = Color(0xFF64748B), error = Color(0xFFB3261E)\n        )) {
+        MaterialTheme(colorScheme = lightColorScheme(
+            primary = papGold, onPrimary = Color.White,
+            secondary = Color(0xFF0D47A1), onSecondary = Color.White,
+            background = Color.White, onBackground = Color(0xFF1F2937),
+            surface = Color.White, onSurface = Color(0xFF1F2937),
+            surfaceVariant = Color(0xFFF1F5F9), onSurfaceVariant = papMuted,
+            outline = Color(0xFF64748B), error = Color(0xFFB3261E)
+        )) {
             Scaffold(
                 containerColor = Color.White,
                 topBar = {
@@ -180,7 +187,12 @@ fun PapApp() {
                                 selected = page == label,
                                 onClick = { page = label },
                                 icon = { Icon(icon, contentDescription = label) },
-                                label = { Text(label) },\n                                colors = NavigationBarItemDefaults.colors(\n                                    selectedIconColor = papGold, selectedTextColor = papGold,\n                                    indicatorColor = Color(0xFFE3F2FD),\n                                    unselectedIconColor = papMuted, unselectedTextColor = papMuted\n                                )
+                                label = { Text(label) },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = papGold, selectedTextColor = papGold,
+                                    indicatorColor = Color(0xFFE3F2FD),
+                                    unselectedIconColor = papMuted, unselectedTextColor = papMuted
+                                )
                             )
                         }
                     }
