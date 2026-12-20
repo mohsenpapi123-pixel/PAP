@@ -398,10 +398,63 @@ private fun ProductScreen(products: List<ProductEntity>, onSave: (ProductEntity)
     var stock by remember { mutableStateOf("") }
     var searchQuery by remember { mutableStateOf("") }
     var editingId by remember { mutableStateOf(0L) }
+    var showBranches by remember { mutableStateOf(true) }
+    var deleteTarget by remember { mutableStateOf<ProductEntity?>(null) }
+    var expandedBrands by remember { mutableStateOf(setOf<String>()) }
+    var expandedModels by remember { mutableStateOf(setOf<String>()) }
     val filteredProducts = products.filter { product -> listOf(product.name, product.model, product.color, product.size, product.brand, product.barcode.orEmpty()).any { it.contains(searchQuery.trim(), ignoreCase = true) } }
 
+    if (showBranches) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+            Text("انبار کالا", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            OutlinedTextField(value = searchQuery, onValueChange = { searchQuery = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), label = { Text("جست‌وجوی کالا، مدل، رنگ، برند یا بارکد") }, singleLine = true)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(filteredProducts.size.toString() + " کالا", color = papMuted)
+                Button(onClick = { showBranches = false }, colors = ButtonDefaults.buttonColors(containerColor = papGold)) { Text("مدیریت کالا", color = Color.White) }
+            }
+            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 16.dp)) {
+                filteredProducts.groupBy { it.brand.ifBlank { "بدون برند" } }.toSortedMap().forEach { (brandName, brandItems) ->
+                    item(key = "branch_" + brandName) {
+                        val brandOpen = expandedBrands.contains(brandName)
+                        Card(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                            Column {
+                                Row(Modifier.fillMaxWidth().clickable { expandedBrands = if (brandOpen) expandedBrands - brandName else expandedBrands + brandName }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(if (brandOpen) Icons.Default.FolderOpen else Icons.Default.Folder, contentDescription = null, tint = papGold)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(brandName, Modifier.weight(1f), fontWeight = FontWeight.Bold)
+                                    Text(brandItems.size.toString() + " کالا", color = papMuted, fontSize = 11.sp)
+                                    Icon(if (brandOpen) Icons.Default.ExpandMore else Icons.Default.ChevronRight, contentDescription = null)
+                                }
+                                if (brandOpen) brandItems.groupBy { it.model.ifBlank { "بدون مدل" } }.toSortedMap().forEach { (modelName, modelItems) ->
+                                    val modelKey = brandName + "/" + modelName
+                                    val modelOpen = expandedModels.contains(modelKey)
+                                    Row(Modifier.fillMaxWidth().clickable { expandedModels = if (modelOpen) expandedModels - modelKey else expandedModels + modelKey }.padding(start = 32.dp, end = 12.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Default.Folder, contentDescription = null, tint = papMuted)
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(modelName, Modifier.weight(1f))
+                                        Text(modelItems.size.toString(), color = papMuted)
+                                        Icon(if (modelOpen) Icons.Default.ExpandMore else Icons.Default.ChevronRight, contentDescription = null)
+                                    }
+                                    if (modelOpen) modelItems.sortedBy { it.name }.forEach { p ->
+                                        Row(Modifier.fillMaxWidth().padding(start = 58.dp, end = 12.dp, top = 7.dp, bottom = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(Icons.Default.Inventory2, contentDescription = null, tint = papGold)
+                                            Spacer(Modifier.width(8.dp))
+                                            Column { Text(p.name, fontWeight = FontWeight.Medium); Text(p.color + " • " + p.size + " • موجودی: " + p.stock, color = papMuted, fontSize = 11.sp) }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    } else {
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        Text("انبار پوشاک", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("مدیریت کالا", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            TextButton(onClick = { showBranches = true }) { Text("بازگشت به انبار") }
+        }
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 16.dp)) {
             item {
                 OutlinedTextField(value = searchQuery, onValueChange = { searchQuery = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), label = { Text("جست‌وجوی کالا، مدل، رنگ، برند یا بارکد") }, singleLine = true, leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) })
@@ -446,12 +499,19 @@ private fun ProductScreen(products: List<ProductEntity>, onSave: (ProductEntity)
                         Text("موجودی: ${p.stock} عدد", color = papGold, fontWeight = FontWeight.Bold)
                         Row {
                             TextButton(onClick = { editingId = p.id; name = p.name; model = p.model; color = p.color; size = p.size; brand = p.brand; barcode = p.barcode.orEmpty(); cost = p.purchasePrice.toString(); price = p.salePrice.toString(); stock = p.stock.toString() }) { Text("ویرایش") }
-                            TextButton(onClick = { onDelete(p.id) }) { Text("حذف کالا", color = Color(0xFFB3261E)) }
+                            TextButton(onClick = { deleteTarget = p }) { Text("حذف", color = Color(0xFFB3261E)) }
                         }
                     }
                 }
             }
         }
+    }
+    }
+    deleteTarget?.let { product ->
+        AlertDialog(onDismissRequest = { deleteTarget = null }, title = { Text("حذف کالا") },
+            text = { Text("آیا از حذف «" + product.name + "» مطمئن هستید؟") },
+            confirmButton = { TextButton(onClick = { onDelete(product.id); deleteTarget = null }) { Text("بله، حذف شود", color = Color(0xFFB3261E)) } },
+            dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("انصراف") } })
     }
 }
 
