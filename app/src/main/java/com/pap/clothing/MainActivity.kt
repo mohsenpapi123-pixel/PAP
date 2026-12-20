@@ -77,7 +77,8 @@ fun PapApp() {
                             "فاکتور" to Icons.Default.ReceiptLong,
                             "انبار" to Icons.Default.Inventory2,
                             "مشتریان" to Icons.Default.People,
-                            "گزارش" to Icons.Default.BarChart
+                            "گزارش" to Icons.Default.BarChart,
+                            "سوابق" to Icons.Default.History
                         ).forEach { (label, icon) ->
                             NavigationBarItem(
                                 selected = page == label,
@@ -127,6 +128,7 @@ fun PapApp() {
 
                         "انبار" -> ProductScreen(
                             products = products,
+                            onDelete = { id -> scope.launch { runCatching { repository.deleteProduct(id) }.onSuccess { message = "کالا حذف شد." }.onFailure { message = it.message ?: "حذف کالا انجام نشد." } } },
                             onSave = { product ->
                                 scope.launch {
                                     runCatching { repository.addProduct(product) }
@@ -138,6 +140,7 @@ fun PapApp() {
 
                         "مشتریان" -> CustomerScreen(
                             customers = customers,
+                            onDelete = { id -> scope.launch { runCatching { repository.deleteCustomer(id) }.onSuccess { message = "مشتری حذف شد." }.onFailure { message = it.message ?: "حذف مشتری انجام نشد." } } },
                             onSave = { customer ->
                                 scope.launch {
                                     runCatching { repository.addCustomer(customer) }
@@ -169,6 +172,8 @@ fun PapApp() {
                             }
                         )
 
+                        "سوابق" -> InvoiceHistoryScreen(invoices = invoices, customers = customers)
+                        
                         "گزارش" -> ExpenseReportScreen(
                             expenses = expenses,
                             totalSales = totalSales,
@@ -222,7 +227,7 @@ private fun MenuAction(title: String, icon: androidx.compose.ui.graphics.vector.
 }
 
 @Composable
-private fun ProductScreen(products: List<ProductEntity>, onSave: (ProductEntity) -> Unit) {
+private fun ProductScreen(products: List<ProductEntity>, onSave: (ProductEntity) -> Unit, onDelete: (Long) -> Unit) {
     var name by remember { mutableStateOf("") }
     var model by remember { mutableStateOf("") }
     var color by remember { mutableStateOf("") }
@@ -274,6 +279,7 @@ private fun ProductScreen(products: List<ProductEntity>, onSave: (ProductEntity)
                         Text(listOf(p.brand, p.model, p.color, p.size).filter { it.isNotBlank() }.joinToString(" • "), color = papMuted, fontSize = 12.sp)
                         Text("خرید: ${p.purchasePrice} | فروش: ${p.salePrice} تومان", fontSize = 12.sp)
                         Text("موجودی: ${p.stock} عدد", color = papGold, fontWeight = FontWeight.Bold)
+                        TextButton(onClick = { onDelete(p.id) }) { Text("حذف کالا", color = Color(0xFFB3261E)) }
                     }
                 }
             }
@@ -282,7 +288,7 @@ private fun ProductScreen(products: List<ProductEntity>, onSave: (ProductEntity)
 }
 
 @Composable
-private fun CustomerScreen(customers: List<CustomerEntity>, onSave: (CustomerEntity) -> Unit) {
+private fun CustomerScreen(customers: List<CustomerEntity>, onSave: (CustomerEntity) -> Unit, onDelete: (Long) -> Unit) {
     var name by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
     var address by remember { mutableStateOf("") }
@@ -319,6 +325,7 @@ private fun CustomerScreen(customers: List<CustomerEntity>, onSave: (CustomerEnt
                         if (c.address.isNotBlank()) Text(c.address, color = papMuted, fontSize = 12.sp)
                         if (c.identity.isNotBlank()) Text("شناسه: ${c.identity}", color = papMuted, fontSize = 11.sp)
                         if (c.note.isNotBlank()) Text(c.note, color = papMuted, fontSize = 11.sp)
+                        TextButton(onClick = { onDelete(c.id) }) { Text("حذف مشتری", color = Color(0xFFB3261E)) }
                     }
                 }
             }
@@ -389,6 +396,28 @@ private fun InvoiceScreen(
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(containerColor = papGold, contentColor = papBlack)
                 ) { Text("ثبت فاکتور و کسر از انبار") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun InvoiceHistoryScreen(invoices: List<InvoiceEntity>, customers: List<CustomerEntity>) {
+    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item {
+            Text("سوابق فاکتورها", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text("فاکتورهای ثبت‌شده روی همین دستگاه", color = papMuted, fontSize = 12.sp)
+        }
+        if (invoices.isEmpty()) item { Text("هنوز فاکتوری ثبت نشده است.", color = papMuted) }
+        items(invoices, key = { it.id }) { invoice ->
+            val customer = customers.firstOrNull { it.id == invoice.customerId }
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp)) {
+                    Text(invoice.invoiceNumber, fontWeight = FontWeight.Bold)
+                    Text(customer?.name ?: "مشتری ثبت‌نشده", color = papMuted, fontSize = 12.sp)
+                    Text("${invoice.total} تومان", color = papGold, fontWeight = FontWeight.Bold)
+                    Text(java.text.SimpleDateFormat("yyyy/MM/dd  HH:mm", java.util.Locale("fa")).format(java.util.Date(invoice.createdAt)), color = papMuted, fontSize = 11.sp)
+                }
             }
         }
     }
