@@ -35,9 +35,9 @@ import androidx.compose.ui.unit.sp
 import com.pap.clothing.data.*
 import kotlinx.coroutines.launch
 
-private val papBlack = Color(0xFF111111)
-private val papGold = Color(0xFFD6AE55)
-private val papMuted = Color(0xFF77736B)
+private val papBlack = Color(0xFFFFFFFF)
+private val papGold = Color(0xFF1976D2)
+private val papMuted = Color(0xFF6B7280)
 
 private fun shareInvoicePdf(context: android.content.Context, invoiceNumber: String, receiptText: String) {
     val directory = File(context.cacheDir, "invoices").apply { mkdirs() }
@@ -46,7 +46,7 @@ private fun shareInvoicePdf(context: android.content.Context, invoiceNumber: Str
     val pageWidth = 595
     val margin = 42
     val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = android.graphics.Color.rgb(35, 35, 35)
+        color = android.graphics.Color.rgb(31, 41, 55)
         textSize = 14f
         typeface = Typeface.create("sans-serif", Typeface.NORMAL)
     }
@@ -63,19 +63,19 @@ private fun shareInvoicePdf(context: android.content.Context, invoiceNumber: Str
         val canvas = page.canvas
         canvas.drawColor(android.graphics.Color.WHITE)
         val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.rgb(17, 17, 17)
+            color = android.graphics.Color.WHITE
             style = Paint.Style.FILL
         }
         canvas.drawRect(0f, 0f, pageWidth.toFloat(), 112f, headerPaint)
         val logoPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.rgb(214, 174, 85)
+            color = android.graphics.Color.rgb(25, 118, 210)
             textSize = 30f
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
         canvas.drawText("PAP", pageWidth / 2f, 48f, logoPaint)
         val subtitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.WHITE
+            color = android.graphics.Color.rgb(31, 41, 55)
             textSize = 15f
             textAlign = Paint.Align.CENTER
         }
@@ -128,7 +128,7 @@ fun PapApp() {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         MaterialTheme(colorScheme = lightColorScheme(primary = papBlack, secondary = papGold)) {
             Scaffold(
-                containerColor = Color(0xFFF6F4EF),
+                containerColor = Color.White,
                 topBar = {
                     Row(
                         Modifier.fillMaxWidth().background(papBlack).padding(18.dp),
@@ -137,9 +137,9 @@ fun PapApp() {
                     ) {
                         Column {
                             Text("پوشاک پاپ", color = papGold, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                            Text("مدیریت فروشگاه", color = Color.White, fontSize = 11.sp)
+                            Text("مدیریت فروشگاه", color = Color(0xFF1F2937), fontSize = 11.sp)
                         }
-                        Text("PAP", color = Color.White, letterSpacing = 3.sp)
+                        Text("PAP", color = Color(0xFF1F2937), letterSpacing = 3.sp)
                     }
                 },
                 bottomBar = {
@@ -452,10 +452,10 @@ private fun InvoiceScreen(
             Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 Column {
                     Text("PAP", color = papGold, fontSize = 28.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
-                    Text("CLOTHING", color = Color.White, fontSize = 9.sp)
+                    Text("CLOTHING", color = Color(0xFF1F2937), fontSize = 9.sp)
                 }
                 Column(horizontalAlignment = Alignment.End) {
-                    Text("پوشاک پاپ", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    Text("پوشاک پاپ", color = Color(0xFF1F2937), fontSize = 19.sp, fontWeight = FontWeight.Bold)
                     Text("استایل خاص، انتخاب خاص", color = papGold, fontSize = 11.sp)
                 }
             }
