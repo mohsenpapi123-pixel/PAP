@@ -9,6 +9,7 @@ private fun ProductScreen(products: List<ProductEntity>, onSave: (ProductEntity)
     var price by remember { mutableStateOf("") }
     var stock by remember { mutableStateOf("") }
     var searchQuery by remember { mutableStateOf("") }
+    var editingId by remember { mutableStateOf(0L) }
     val filteredProducts = products.filter { product ->
         listOf(product.name, product.model, product.color, product.size, product.brand, product.barcode.orEmpty()).any { it.contains(searchQuery.trim(), ignoreCase = true) }
     }
@@ -35,16 +36,18 @@ private fun ProductScreen(products: List<ProductEntity>, onSave: (ProductEntity)
                 Button(
                     onClick = {
                         onSave(ProductEntity(
+                            id = editingId,
                             name = name.trim(), model = model.trim(), color = color.trim(),
                             size = size.trim(), brand = brand.trim(), barcode = barcode.trim().ifBlank { null },
                             purchasePrice = cost.toLong(), salePrice = price.toLong(), stock = stock.toInt()
                         ))
-                        name = ""; model = ""; color = ""; size = ""; brand = ""; barcode = ""; cost = ""; price = ""; stock = ""
+                        editingId = 0L; name = ""; model = ""; color = ""; size = ""; brand = ""; barcode = ""; cost = ""; price = ""; stock = ""
                     },
                     enabled = name.isNotBlank() && cost.toLongOrNull() != null && price.toLongOrNull() != null && stock.toIntOrNull() != null && (cost.toLongOrNull() ?: -1) >= 0 && (price.toLongOrNull() ?: -1) >= 0 && (stock.toIntOrNull() ?: -1) >= 0,
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(containerColor = papBlack)
-                ) { Text("ذخیره کالا", color = papGold) }
+                ) { Text(if (editingId > 0) "ذخیره تغییرات کالا" else "ذخیره کالا", color = papGold) }
+                if (editingId > 0) TextButton(onClick = { editingId = 0L; name = ""; model = ""; color = ""; size = ""; brand = ""; barcode = ""; cost = ""; price = ""; stock = "" }) { Text("لغو ویرایش") }
                 Spacer(Modifier.height(16.dp))
                 Text("نتایج جست‌وجو (${filteredProducts.size} از ${products.size})", fontWeight = FontWeight.Bold)
             }
@@ -55,7 +58,10 @@ private fun ProductScreen(products: List<ProductEntity>, onSave: (ProductEntity)
                         Text(listOf(p.brand, p.model, p.color, p.size).filter { it.isNotBlank() }.joinToString(" • "), color = papMuted, fontSize = 12.sp)
                         Text("خرید: ${p.purchasePrice} | فروش: ${p.salePrice} تومان", fontSize = 12.sp)
                         Text("موجودی: ${p.stock} عدد", color = papGold, fontWeight = FontWeight.Bold)
-                        TextButton(onClick = { onDelete(p.id) }) { Text("حذف کالا", color = Color(0xFFB3261E)) }
+                        Row {
+                            TextButton(onClick = { editingId = p.id; name = p.name; model = p.model; color = p.color; size = p.size; brand = p.brand; barcode = p.barcode.orEmpty(); cost = p.purchasePrice.toString(); price = p.salePrice.toString(); stock = p.stock.toString() }) { Text("ویرایش") }
+                            TextButton(onClick = { onDelete(p.id) }) { Text("حذف کالا", color = Color(0xFFB3261E)) }
+                        }
                     }
                 }
             }
@@ -71,6 +77,7 @@ private fun CustomerScreen(customers: List<CustomerEntity>, onSave: (CustomerEnt
     var identity by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
     var searchQuery by remember { mutableStateOf("") }
+    var editingId by remember { mutableStateOf(0L) }
     val filteredCustomers = customers.filter { customer ->
         listOf(customer.name, customer.phone, customer.address, customer.identity).any { it.contains(searchQuery.trim(), ignoreCase = true) }
     }
@@ -88,13 +95,14 @@ private fun CustomerScreen(customers: List<CustomerEntity>, onSave: (CustomerEnt
                 FormField(note, { note = it }, "توضیحات (اختیاری)")
                 Button(
                     onClick = {
-                        onSave(CustomerEntity(name = name.trim(), phone = phone.trim(), address = address.trim(), identity = identity.trim(), note = note.trim()))
-                        name = ""; phone = ""; address = ""; identity = ""; note = ""
+                        onSave(CustomerEntity(id = editingId, name = name.trim(), phone = phone.trim(), address = address.trim(), identity = identity.trim(), note = note.trim()))
+                        editingId = 0L; name = ""; phone = ""; address = ""; identity = ""; note = ""
                     },
                     enabled = name.isNotBlank() && phone.isNotBlank(),
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(containerColor = papBlack)
-                ) { Text("ذخیره مشتری", color = papGold) }
+                ) { Text(if (editingId > 0) "ذخیره تغییرات مشتری" else "ذخیره مشتری", color = papGold) }
+                if (editingId > 0) TextButton(onClick = { editingId = 0L; name = ""; phone = ""; address = ""; identity = ""; note = "" }) { Text("لغو ویرایش") }
                 Spacer(Modifier.height(14.dp))
                 Text("نتایج جست‌وجو (${filteredCustomers.size} از ${customers.size})", fontWeight = FontWeight.Bold)
             }
@@ -106,7 +114,10 @@ private fun CustomerScreen(customers: List<CustomerEntity>, onSave: (CustomerEnt
                         if (c.address.isNotBlank()) Text(c.address, color = papMuted, fontSize = 12.sp)
                         if (c.identity.isNotBlank()) Text("شناسه: ${c.identity}", color = papMuted, fontSize = 11.sp)
                         if (c.note.isNotBlank()) Text(c.note, color = papMuted, fontSize = 11.sp)
-                        TextButton(onClick = { onDelete(c.id) }) { Text("حذف مشتری", color = Color(0xFFB3261E)) }
+                        Row {
+                            TextButton(onClick = { editingId = c.id; name = c.name; phone = c.phone; address = c.address; identity = c.identity; note = c.note }) { Text("ویرایش") }
+                            TextButton(onClick = { onDelete(c.id) }) { Text("حذف مشتری", color = Color(0xFFB3261E)) }
+                        }
                     }
                 }
             }
