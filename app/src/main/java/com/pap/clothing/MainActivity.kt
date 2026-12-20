@@ -30,7 +30,7 @@ class MainActivity:ComponentActivity(){
 }
 @Composable fun PapApp(){
  var page by remember{mutableStateOf("خانه")}
- val items= remember { mutableStateListOf(Item("تی‌شرت ساده","L","مشکی",450000,18),Item("هودی اسپرت","XL","کرم",1250000,7),Item("شلوار جین","32","آبی",980000,12),Item("مانتو کتی","38","ذغالی",1850000,5)) }
+ val stockItems= remember { mutableStateListOf(Item("تی‌شرت ساده","L","مشکی",450000,18),Item("هودی اسپرت","XL","کرم",1250000,7),Item("شلوار جین","32","آبی",980000,12),Item("مانتو کتی","38","ذغالی",1850000,5)) }
  var sales by remember{mutableLongStateOf(0L)}
  var count by remember{mutableIntStateOf(0)}
  CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl){
@@ -43,14 +43,14 @@ class MainActivity:ComponentActivity(){
       "خانه"->LazyColumn(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
        item{Text("سلام، وقت بخیر 👋",fontSize=22.sp,fontWeight=FontWeight.Bold);Text("خلاصه وضعیت فروشگاه",color=muted)}
        item{Card(colors=CardDefaults.cardColors(containerColor=black)){Column(Modifier.fillMaxWidth().padding(20.dp)){Text("فروش ثبت‌شده",color=Color.LightGray);Text("$sales تومان",color=gold,fontSize=28.sp,fontWeight=FontWeight.Bold)}}}
-       item{Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){Metric("فاکتورهای این نشست",count.toString(),Modifier.weight(1f));Metric("مدل کالا",items.size.toString(),Modifier.weight(1f))}}
+       item{Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){Metric("فاکتورهای این نشست",count.toString(),Modifier.weight(1f));Metric("مدل کالا",stockItems.size.toString(),Modifier.weight(1f))}}
        item{Action("صدور فاکتور",Icons.Default.AddShoppingCart){page="فاکتور"}}
        item{Action("مدیریت انبار",Icons.Default.Inventory2){page="انبار"}}
        item{Action("گزارش فروش",Icons.Default.BarChart){page="گزارش"}}
        item{Text("نسخه اولیه؛ اطلاعات فعلاً در حافظه نشست نگهداری می‌شوند.",color=muted,fontSize=11.sp)}
       }
-      "انبار"->Column(Modifier.padding(16.dp)){Text("انبار پوشاک",fontSize=22.sp,fontWeight=FontWeight.Bold);LazyColumn{items(items.toList()){p->Card(Modifier.fillMaxWidth().padding(vertical=5.dp)){Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(p.name,fontWeight=FontWeight.Bold);Text("${p.shade} • سایز ${p.size} • ${p.price} تومان",color=muted,fontSize=12.sp)};Text("${p.stock} عدد",fontWeight=FontWeight.Bold)}}}}}
-      "فاکتور"->Invoice(items){total->sales+=total;count++;page="خانه"}
+      "انبار"->Column(Modifier.padding(16.dp)){Text("انبار پوشاک",fontSize=22.sp,fontWeight=FontWeight.Bold);LazyColumn{items(stockItems.toList()){p->Card(Modifier.fillMaxWidth().padding(vertical=5.dp)){Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(p.name,fontWeight=FontWeight.Bold);Text("${p.shade} • سایز ${p.size} • ${p.price} تومان",color=muted,fontSize=12.sp)};Text("${p.stock} عدد",fontWeight=FontWeight.Bold)}}}}}
+      "فاکتور"->Invoice(stockItems){total->sales+=total;count++;page="خانه"}
       "گزارش"->Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){Text("گزارش فروش",fontSize=22.sp,fontWeight=FontWeight.Bold);Metric("مجموع فروش","$sales تومان",Modifier.fillMaxWidth());Metric("تعداد فاکتور",count.toString(),Modifier.fillMaxWidth());Text("گزارش سود و زیان در نسخه بعدی اضافه می‌شود.",color=muted)}
      }
     }
