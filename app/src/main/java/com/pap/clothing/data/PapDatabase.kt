@@ -58,7 +58,7 @@ class PapRepository(private val database: PapDatabase) {
     check(product.stock >= request.quantity) { "موجودی ${product.name} کافی نیست." }
     product to request.quantity
    }
-   val total = snapshots.sumOf { (product, quantity) -> Math.multiplyExact(product.salePrice, quantity.toLong()) }
+   val total = calculateSaleTotal(snapshots.map { (product, quantity) -> product.salePrice to quantity })
    val invoiceId = invoiceDao.insertInvoice(InvoiceEntity(invoiceNumber=invoiceNumber, customerId=customerId, createdAt=createdAt, total=total))
    val invoiceLines = snapshots.map { (product, quantity) ->
     check(productDao.decreaseStock(product.id, quantity) == 1) { "موجودی ${product.name} هنگام ثبت فاکتور تغییر کرده است." }
@@ -86,7 +86,7 @@ class PapRepository(private val database: PapDatabase) {
     check(product.stock >= request.quantity) { "موجودی ${product.name} کافی نیست." }
     product to request.quantity
    }
-   val total = snapshots.sumOf { (product, quantity) -> Math.multiplyExact(product.salePrice, quantity.toLong()) }
+   val total = calculateSaleTotal(snapshots.map { (product, quantity) -> product.salePrice to quantity })
    snapshots.forEach { (product, quantity) ->
     check(productDao.decreaseStock(product.id, quantity) == 1) { "موجودی ${product.name} هنگام ویرایش تغییر کرده است." }
    }
