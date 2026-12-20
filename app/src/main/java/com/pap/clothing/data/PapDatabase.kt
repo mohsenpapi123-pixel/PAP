@@ -36,6 +36,7 @@ class PapRepository(private val database: PapDatabase) {
  val totalSales = database.invoiceDao().observeTotalSales()
  val grossProfit = database.invoiceDao().observeGrossProfit()
  val totalExpenses = database.expenseDao().observeTotalExpenses()
+ fun invoiceLines(invoiceId: Long) = database.invoiceDao().observeLines(invoiceId)
 
  suspend fun recordSale(invoiceNumber: String, customerId: Long?, lines: List<SaleLineRequest>, createdAt: Long = System.currentTimeMillis()): Long {
   require(invoiceNumber.isNotBlank()) { "شماره فاکتور الزامی است." }
