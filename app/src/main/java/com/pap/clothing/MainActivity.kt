@@ -49,7 +49,7 @@ class MainActivity:ComponentActivity(){
        item{Action("گزارش فروش",Icons.Default.BarChart){page="گزارش"}}
        item{Text("نسخه اولیه؛ اطلاعات فعلاً در حافظه نشست نگهداری می‌شوند.",color=muted,fontSize=11.sp)}
       }
-      "انبار"->Column(Modifier.padding(16.dp)){Text("انبار پوشاک",fontSize=22.sp,fontWeight=FontWeight.Bold);LazyColumn{items(items){p->Card(Modifier.fillMaxWidth().padding(vertical=5.dp)){Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(p.name,fontWeight=FontWeight.Bold);Text("${p.shade} • سایز ${p.size} • ${p.price} تومان",color=muted,fontSize=12.sp)};Text("${p.stock} عدد",fontWeight=FontWeight.Bold)}}}}}
+      "انبار"->Column(Modifier.padding(16.dp)){Text("انبار پوشاک",fontSize=22.sp,fontWeight=FontWeight.Bold);LazyColumn{items(items.toList()){p->Card(Modifier.fillMaxWidth().padding(vertical=5.dp)){Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(p.name,fontWeight=FontWeight.Bold);Text("${p.shade} • سایز ${p.size} • ${p.price} تومان",color=muted,fontSize=12.sp)};Text("${p.stock} عدد",fontWeight=FontWeight.Bold)}}}}}
       "فاکتور"->Invoice(items){total->sales+=total;count++;page="خانه"}
       "گزارش"->Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){Text("گزارش فروش",fontSize=22.sp,fontWeight=FontWeight.Bold);Metric("مجموع فروش","$sales تومان",Modifier.fillMaxWidth());Metric("تعداد فاکتور",count.toString(),Modifier.fillMaxWidth());Text("گزارش سود و زیان در نسخه بعدی اضافه می‌شود.",color=muted)}
      }
@@ -60,12 +60,12 @@ class MainActivity:ComponentActivity(){
 }
 @Composable fun Metric(title:String,value:String,modifier:Modifier=Modifier){Card(modifier){Column(Modifier.padding(16.dp)){Text(title,color=muted,fontSize=12.sp);Text(value,fontSize=21.sp,fontWeight=FontWeight.Bold)}}}
 @Composable fun Action(label:String,icon:androidx.compose.ui.graphics.vector.ImageVector,onClick:()->Unit){Card(Modifier.fillMaxWidth().clickable{onClick()}){Row(Modifier.padding(18.dp),verticalAlignment=Alignment.CenterVertically){Icon(icon,null,tint=gold);Spacer(Modifier.width(12.dp));Text(label,fontWeight=FontWeight.SemiBold)}}}
-@Composable fun Invoice(items:List<Item>,done:(Long)->Unit){
+@Composable fun Invoice(products:List<Item>,done:(Long)->Unit){
  val qty=remember{mutableStateMapOf<String,Int>()}
- val total=items.sumOf{(qty[it.name]?:0)*it.price}
+ val total=products.sumOf{(qty[it.name]?:0)*it.price}
  Column(Modifier.fillMaxSize().padding(16.dp)){
   Text("صدور فاکتور",fontSize=22.sp,fontWeight=FontWeight.Bold)
-  LazyColumn(Modifier.weight(1f)){items(items){p->Card(Modifier.fillMaxWidth().padding(vertical=5.dp)){Row(Modifier.padding(10.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(p.name,fontWeight=FontWeight.Bold);Text("${p.price} تومان | موجودی ${p.stock}",color=muted,fontSize=11.sp)};IconButton(onClick={if((qty[p.name]?:0)>0)qty[p.name]=(qty[p.name]?:0)-1}){Icon(Icons.Default.Remove,null)};Text((qty[p.name]?:0).toString());IconButton(onClick={if((qty[p.name]?:0)<p.stock)qty[p.name]=(qty[p.name]?:0)+1}){Icon(Icons.Default.Add,null)}}}}}
+  LazyColumn(Modifier.weight(1f)){items(products){p->Card(Modifier.fillMaxWidth().padding(vertical=5.dp)){Row(Modifier.padding(10.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(p.name,fontWeight=FontWeight.Bold);Text("${p.price} تومان | موجودی ${p.stock}",color=muted,fontSize=11.sp)};IconButton(onClick={if((qty[p.name]?:0)>0)qty[p.name]=(qty[p.name]?:0)-1}){Icon(Icons.Default.Remove,null)};Text((qty[p.name]?:0).toString());IconButton(onClick={if((qty[p.name]?:0)<p.stock)qty[p.name]=(qty[p.name]?:0)+1}){Icon(Icons.Default.Add,null)}}}}}
   Card(colors=CardDefaults.cardColors(containerColor=black)){Column(Modifier.padding(14.dp)){Text("جمع فاکتور: $total تومان",color=gold,fontWeight=FontWeight.Bold);Button(onClick={done(total)},enabled=total>0,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=gold,contentColor=black)){Text("ثبت فروش آزمایشی")}}}
  }
 }
