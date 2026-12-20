@@ -15,6 +15,8 @@ interface ProductDao {
  suspend fun update(id: Long, name: String, model: String, color: String, size: String, brand: String, barcode: String?, purchasePrice: Long, salePrice: Long, stock: Int): Int
  @Query("UPDATE products SET stock = stock - :quantity WHERE id = :productId AND stock >= :quantity")
  suspend fun decreaseStock(productId: Long, quantity: Int): Int
+ @Query("UPDATE products SET stock = stock + :quantity WHERE id = :productId")
+ suspend fun increaseStock(productId: Long, quantity: Int): Int
  @Query("SELECT * FROM products ORDER BY id") suspend fun getAll(): List<ProductEntity>
  @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertAll(items: List<ProductEntity>)
  @Query("DELETE FROM products") suspend fun clearAll()
@@ -36,6 +38,10 @@ interface CustomerDao {
 interface InvoiceDao {
  @Query("SELECT * FROM invoices ORDER BY createdAt DESC") fun observeAll(): Flow<List<InvoiceEntity>>
  @Query("SELECT * FROM invoice_lines WHERE invoiceId = :invoiceId ORDER BY id") fun observeLines(invoiceId: Long): Flow<List<InvoiceLineEntity>>
+ @Query("SELECT * FROM invoice_lines WHERE invoiceId = :invoiceId ORDER BY id") suspend fun getLines(invoiceId: Long): List<InvoiceLineEntity>
+ @Query("UPDATE invoices SET customerId = :customerId, total = :total WHERE id = :invoiceId") suspend fun updateInvoice(invoiceId: Long, customerId: Long?, total: Long): Int
+ @Query("DELETE FROM invoice_lines WHERE invoiceId = :invoiceId") suspend fun deleteLines(invoiceId: Long)
+ @Query("DELETE FROM invoices WHERE id = :invoiceId") suspend fun deleteInvoice(invoiceId: Long): Int
  @Query("SELECT COALESCE(SUM(total), 0) FROM invoices") fun observeTotalSales(): Flow<Long>
  @Query("SELECT COALESCE(SUM((unitPrice - unitCost) * quantity), 0) FROM invoice_lines") fun observeGrossProfit(): Flow<Long>
  @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertInvoice(invoice: InvoiceEntity): Long
