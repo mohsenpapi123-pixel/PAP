@@ -113,6 +113,14 @@ class PapRepository(private val database: PapDatabase) {
   require(invoices.all { it.id > 0 && it.invoiceNumber.isNotBlank() && it.total >= 0 }) { "اطلاعات فاکتورها معتبر نیست." }
   require(lines.all { it.id > 0 && it.quantity > 0 && it.unitPrice >= 0 && it.unitCost >= 0 && invoices.any { invoice -> invoice.id == it.invoiceId } }) { "ردیف‌های فاکتور معتبر نیستند." }
   require(expenses.all { it.id > 0 && it.title.isNotBlank() && it.amount > 0 }) { "اطلاعات هزینه‌ها معتبر نیست." }
+  require(products.map { it.id }.distinct().size == products.size) { "شناسه کالاها تکراری است." }
+  require(customers.map { it.id }.distinct().size == customers.size) { "شناسه مشتریان تکراری است." }
+  require(invoices.map { it.id }.distinct().size == invoices.size) { "شناسه فاکتورها تکراری است." }
+  require(lines.map { it.id }.distinct().size == lines.size) { "شناسه ردیف‌های فاکتور تکراری است." }
+  require(expenses.map { it.id }.distinct().size == expenses.size) { "شناسه هزینه‌ها تکراری است." }
+  require(invoices.map { it.invoiceNumber }.distinct().size == invoices.size) { "شماره فاکتورها تکراری است." }
+  val barcodes = products.mapNotNull { it.barcode?.takeIf(String::isNotBlank) }
+  require(barcodes.distinct().size == barcodes.size) { "بارکد کالاها تکراری است." }
   database.withTransaction {
    database.invoiceDao().clearLines()
    database.invoiceDao().clearInvoices()
