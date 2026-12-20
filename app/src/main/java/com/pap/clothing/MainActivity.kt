@@ -154,15 +154,15 @@ fun PapApp() {
                 containerColor = Color.White,
                 topBar = {
                     Row(
-                        Modifier.fillMaxWidth().background(papBlack).padding(18.dp),
+                        Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 18.dp, vertical = 14.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column {
-                            Text("پوشاک پاپ", color = papGold, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                            Text("مدیریت فروشگاه", color = Color(0xFF1F2937), fontSize = 11.sp)
+                            Text("پوشاک پاپ", color = papGold, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                            Text("مدیریت هوشمند فروشگاه", color = papMuted, fontSize = 11.sp)
                         }
-                        Text("PAP", color = Color(0xFF1F2937), letterSpacing = 3.sp)
+                        Text("PAP", color = Color.White, letterSpacing = 2.sp, fontWeight = FontWeight.Bold, modifier = Modifier.background(papGold).padding(horizontal = 14.dp, vertical = 8.dp))
                     }
                 },
                 bottomBar = {
@@ -189,44 +189,91 @@ fun PapApp() {
                 Column(Modifier.padding(padding).fillMaxSize()) {
                     when (page) {
                         "خانه" -> LazyColumn(
-                            Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                            Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                            contentPadding = PaddingValues(bottom = 20.dp)
                         ) {
                             item {
-                                Text("داشبورد فروشگاه", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                                Text("اطلاعات از پایگاه داده دستگاه خوانده می‌شود.", color = papMuted, fontSize = 12.sp)
-                            }
-                            item {
-                                Card(colors = CardDefaults.cardColors(containerColor = papBlack)) {
-                                    Column(Modifier.fillMaxWidth().padding(20.dp)) {
-                                        Text("مجموع فروش", color = Color.LightGray)
-                                        Text("$totalSales تومان", color = papGold, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+                                Card(colors = CardDefaults.cardColors(containerColor = papGold), modifier = Modifier.fillMaxWidth()) {
+                                    Row(Modifier.fillMaxWidth().padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text("سلام، به پوشاک پاپ خوش آمدید", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                            Text("مدیریت هوشمند فروشگاه شما", color = Color.White.copy(alpha = 0.88f), fontSize = 12.sp)
+                                            Spacer(Modifier.height(12.dp))
+                                            Text("مجموع فروش ثبت‌شده", color = Color.White.copy(alpha = 0.9f), fontSize = 12.sp)
+                                            Text(totalSales.toString() + " تومان", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+                                        }
+                                        Card(colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.16f))) {
+                                            Column(Modifier.padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                                Text("PAP", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                                                Text("CLOTHING", color = Color.White, fontSize = 9.sp, letterSpacing = 1.sp)
+                                            }
+                                        }
                                     }
                                 }
                             }
                             item {
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    MetricCard("تعداد فاکتور", invoices.size.toString(), Modifier.weight(1f))
-                                    MetricCard("تعداد کالا", products.size.toString(), Modifier.weight(1f))
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    MetricCard("فاکتورهای فروش", invoices.size.toString(), Modifier.weight(1f))
+                                    MetricCard("کالاهای انبار", products.size.toString(), Modifier.weight(1f))
                                 }
                             }
                             item {
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     MetricCard("مشتریان", customers.size.toString(), Modifier.weight(1f))
-                                    MetricCard("موجودی انبار", products.sumOf { it.stock }.toString(), Modifier.weight(1f))
+                                    MetricCard("موجودی کل", products.sumOf { it.stock }.toString() + " عدد", Modifier.weight(1f))
                                 }
                             }
-                            item { MenuAction("صدور فاکتور", Icons.Default.AddShoppingCart) { page = "فاکتور" } }
-                            item { MenuAction("افزودن کالا به انبار", Icons.Default.AddBox) { page = "انبار" } }
-                            item { MenuAction("ثبت مشتری", Icons.Default.PersonAdd) { page = "مشتریان" } }
-
                             item {
-                                Text("مدیریت پشتیبان اطلاعات", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    OutlinedButton(onClick = { backupLauncher.launch("PAP-backup-${System.currentTimeMillis()}.json") }, modifier = Modifier.weight(1f)) { Text("پشتیبان‌گیری") }
-                                    OutlinedButton(onClick = { restoreLauncher.launch(arrayOf("application/json", "text/*", "*/*")) }, modifier = Modifier.weight(1f)) { Text("بازیابی اطلاعات") }
+                                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFF3F7FC)), modifier = Modifier.fillMaxWidth()) {
+                                    Column(Modifier.padding(16.dp)) {
+                                        Text("خلاصه عملکرد مالی", fontWeight = FontWeight.Bold, color = Color(0xFF1F2937))
+                                        Spacer(Modifier.height(10.dp))
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                            Text("سود ناخالص", color = papMuted, fontSize = 12.sp)
+                                            Text(grossProfit.toString() + " تومان", color = Color(0xFF16845B), fontWeight = FontWeight.Bold)
+                                        }
+                                        Divider(Modifier.padding(vertical = 8.dp), color = Color(0xFFDCE6F2))
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                            Text("هزینه‌های ثبت‌شده", color = papMuted, fontSize = 12.sp)
+                                            Text(totalExpenses.toString() + " تومان", color = Color(0xFFB45309), fontWeight = FontWeight.Bold)
+                                        }
+                                        Divider(Modifier.padding(vertical = 8.dp), color = Color(0xFFDCE6F2))
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                            Text("سود پس از هزینه‌ها", color = Color(0xFF1F2937), fontWeight = FontWeight.SemiBold)
+                                            Text((grossProfit - totalExpenses).toString() + " تومان", color = papGold, fontWeight = FontWeight.ExtraBold)
+                                        }
+                                    }
                                 }
-                                Text("بازیابی، اطلاعات فعلی را با اطلاعات فایل پشتیبان جایگزین می‌کند.", color = papMuted, fontSize = 11.sp)
+                            }
+                            item {
+                                Text("دسترسی سریع", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                Text("کارهای پرکاربرد فروشگاه", color = papMuted, fontSize = 11.sp)
+                            }
+                            item {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    QuickActionCard("صدور فاکتور", Icons.Default.ReceiptLong, Modifier.weight(1f)) { page = "فاکتور" }
+                                    QuickActionCard("مدیریت کالا", Icons.Default.Inventory2, Modifier.weight(1f)) { page = "انبار" }
+                                }
+                            }
+                            item {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    QuickActionCard("مشتریان", Icons.Default.People, Modifier.weight(1f)) { page = "مشتریان" }
+                                    QuickActionCard("گزارش مالی", Icons.Default.BarChart, Modifier.weight(1f)) { page = "گزارش" }
+                                }
+                            }
+                            item {
+                                Card(Modifier.fillMaxWidth()) {
+                                    Column(Modifier.padding(16.dp)) {
+                                        Text("پشتیبان اطلاعات فروشگاه", fontWeight = FontWeight.Bold)
+                                        Text("برای حفظ اطلاعات، به‌صورت منظم نسخه پشتیبان تهیه کنید.", color = papMuted, fontSize = 11.sp)
+                                        Spacer(Modifier.height(10.dp))
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            OutlinedButton(onClick = { backupLauncher.launch("PAP-backup-" + System.currentTimeMillis() + ".json") }, modifier = Modifier.weight(1f)) { Text("پشتیبان‌گیری") }
+                                            OutlinedButton(onClick = { restoreLauncher.launch(arrayOf("application/json", "text/*", "*/*")) }, modifier = Modifier.weight(1f)) { Text("بازیابی اطلاعات") }
+                                        }
+                                    }
+                                }
                             }
                         }
 
@@ -358,6 +405,17 @@ fun PapApp() {
                     text = { Text(text) }
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun QuickActionCard(title: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Card(modifier.clickable(onClick = onClick), colors = CardDefaults.cardColors(containerColor = Color(0xFFF3F7FC))) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 18.dp, horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(icon, contentDescription = null, tint = papGold, modifier = Modifier.size(26.dp))
+            Spacer(Modifier.height(8.dp))
+            Text(title, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
         }
     }
 }
