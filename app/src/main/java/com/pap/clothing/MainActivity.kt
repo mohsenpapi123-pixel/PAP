@@ -118,6 +118,7 @@ fun PapApp() {
     val products by repository.products.collectAsState(initial = emptyList())
     val customers by repository.customers.collectAsState(initial = emptyList())
     val invoices by repository.invoices.collectAsState(initial = emptyList())
+    val allInvoiceLines by repository.invoiceLines.collectAsState(initial = emptyList())
     val expenses by repository.expenses.collectAsState(initial = emptyList())
     val totalSales by repository.totalSales.collectAsState(initial = 0L)
     val grossProfit by repository.grossProfit.collectAsState(initial = 0L)
@@ -365,6 +366,7 @@ fun PapApp() {
                         "گزارش" -> ExpenseReportScreen(
                             expenses = expenses,
                             invoices = invoices,
+                            invoiceLines = allInvoiceLines,
                             totalSales = totalSales,
                             grossProfit = grossProfit,
                             totalExpenses = totalExpenses,
@@ -880,6 +882,7 @@ private fun InvoiceHistoryScreen(
 private fun ExpenseReportScreen(
     expenses: List<ExpenseEntity>,
     invoices: List<InvoiceEntity>,
+    invoiceLines: List<InvoiceLineEntity>,
     totalSales: Long,
     grossProfit: Long,
     totalExpenses: Long,
@@ -909,6 +912,19 @@ private fun ExpenseReportScreen(
         }
     }
     val selectedSales = filteredInvoices.sumOf { it.total }
+    val selectedInvoiceIds = filteredInvoices.mapTo(hashSetOf()) { it.id }
+    val selectedGrossProfit = invoiceLines.asSequence().filter { it.invoiceId in selectedInvoiceIds }
+        .sumOf { Math.multiplyExact(it.unitPrice - it.unitCost, it.quantity.toLong()) }
+    val filteredExpenses = expenses.filter { expense ->
+        when (selectedRange) {
+            "امروز" -> expense.createdAt >= todayStart
+            "۷ روز" -> expense.createdAt >= sevenDaysStart
+            "ماه جاری" -> expense.createdAt >= monthStart
+            else -> true
+        }
+    }
+    val selectedExpenseTotal = filteredExpenses.sumOf { it.amount }
+    val selectedNetProfit = selectedGrossProfit - selectedExpenseTotal
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         item {
             Text("گزارش مالی", fontSize = 22.sp, fontWeight = FontWeight.Bold)
@@ -921,9 +937,10 @@ private fun ExpenseReportScreen(
             MetricCard("فروش در بازه انتخابی", "$selectedSales تومان", Modifier.fillMaxWidth())
             Text("تعداد فاکتور: ${filteredInvoices.size}", color = papMuted, fontSize = 12.sp)
             MetricCard("مجموع فروش تاکنون", "$totalSales تومان", Modifier.fillMaxWidth())
-            MetricCard("سود ناخالص", "$grossProfit تومان", Modifier.fillMaxWidth())
-            MetricCard("هزینه‌ها", "$totalExpenses تومان", Modifier.fillMaxWidth())
-            MetricCard("سود پس از هزینه‌ها", "${grossProfit - totalExpenses} تومان", Modifier.fillMaxWidth())
+            MetricCard("سود ناخالص در بازه", "$selectedGrossProfit تومان", Modifier.fillMaxWidth())
+            MetricCard("هزینه‌های بازه", "$selectedExpenseTotal تومان", Modifier.fillMaxWidth())
+            MetricCard("سود پس از هزینه‌ها در بازه", "$selectedNetProfit تومان", Modifier.fillMaxWidth())
+            Text("مجموع فروش کل: $totalSales تومان", color = papMuted, fontSize = 11.sp)
             Spacer(Modifier.height(8.dp))
             Text("ثبت هزینه جدید", fontWeight = FontWeight.Bold)
             FormField(title, { title = it }, "عنوان هزینه")
@@ -941,7 +958,7 @@ private fun ExpenseReportScreen(
             Spacer(Modifier.height(8.dp))
             Text("هزینه‌های ثبت‌شده", fontWeight = FontWeight.Bold)
         }
-        items(expenses, key = { it.id }) { expense ->
+        items(filteredExpenses, key = { it.id }) { expense ->
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp)) {
                     Text(expense.title, fontWeight = FontWeight.Bold)
