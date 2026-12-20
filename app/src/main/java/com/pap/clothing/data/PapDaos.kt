@@ -48,6 +48,7 @@ interface InvoiceDao {
  @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertLines(lines: List<InvoiceLineEntity>)
  @Query("SELECT * FROM invoices ORDER BY id") suspend fun getAllInvoices(): List<InvoiceEntity>
  @Query("SELECT * FROM invoice_lines ORDER BY id") suspend fun getAllLines(): List<InvoiceLineEntity>
+ @Query("SELECT * FROM invoice_lines ORDER BY id") fun observeAllLines(): Flow<List<InvoiceLineEntity>>
  @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertInvoices(items: List<InvoiceEntity>)
  @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertAllLines(items: List<InvoiceLineEntity>)
  @Query("DELETE FROM invoice_lines") suspend fun clearLines()
