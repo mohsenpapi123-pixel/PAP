@@ -160,6 +160,7 @@ fun PapApp() {
                                 scope.launch {
                                     val number = "PAP-${System.currentTimeMillis()}"
                                     val selectedCustomer = customers.firstOrNull { it.id == customerId }
+                                    val invoiceTotal = quantities.entries.sumOf { entry -> (products.firstOrNull { it.id == entry.key }?.salePrice ?: 0L) * entry.value.toLong() }
                                     val invoiceLinesText = quantities.entries.mapNotNull { (productId, quantity) ->
                                         products.firstOrNull { it.id == productId }?.let { product ->
                                             "${product.name} × ${quantity} = ${product.salePrice * quantity} تومان"
@@ -173,7 +174,7 @@ fun PapApp() {
                                         appendLine("--------------------------------")
                                         invoiceLinesText.forEach { appendLine(it) }
                                         appendLine("--------------------------------")
-                                        appendLine("مبلغ نهایی: $total تومان")
+                                        appendLine("مبلغ نهایی: $invoiceTotal تومان")
                                         appendLine("با تشکر از خرید شما")
                                     }
                                     runCatching {
