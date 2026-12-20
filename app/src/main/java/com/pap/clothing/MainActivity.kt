@@ -1,389 +1,3 @@
-package com.pap.clothing
-
-import android.os.Bundle
-import android.content.Intent
-import android.graphics.Paint
-import android.graphics.Typeface
-import android.graphics.pdf.PdfDocument
-import android.text.Layout
-import android.text.StaticLayout
-import android.text.TextPaint
-import androidx.core.content.FileProvider
-import java.io.File
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.pap.clothing.data.*
-import kotlinx.coroutines.launch
-
-private val papBlack = Color(0xFFFFFFFF)
-private val papGold = Color(0xFF1976D2)
-private val papMuted = Color(0xFF6B7280)
-
-private fun shareInvoicePdf(context: android.content.Context, invoiceNumber: String, receiptText: String) {
-    val directory = File(context.cacheDir, "invoices").apply { mkdirs() }
-    val safeName = invoiceNumber.replace(Regex("[^A-Za-z0-9_-]"), "_")
-    val file = File(directory, "$safeName.pdf")
-    val pageWidth = 595
-    val margin = 42
-    val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = android.graphics.Color.rgb(31, 41, 55)
-        textSize = 14f
-        typeface = Typeface.create("sans-serif", Typeface.NORMAL)
-    }
-    val layout = StaticLayout.Builder.obtain(
-        receiptText, 0, receiptText.length, textPaint, pageWidth - margin * 2
-    ).setAlignment(Layout.Alignment.ALIGN_NORMAL)
-        .setTextDirection(android.text.TextDirectionHeuristics.RTL)
-        .setLineSpacing(7f, 1.15f)
-        .build()
-    val pageHeight = maxOf(842, layout.height + margin * 2 + 70)
-    val document = PdfDocument()
-    try {
-        val page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, 1).create())
-        val canvas = page.canvas
-        canvas.drawColor(android.graphics.Color.WHITE)
-        val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.WHITE
-            style = Paint.Style.FILL
-        }
-        canvas.drawRect(0f, 0f, pageWidth.toFloat(), 112f, headerPaint)
-        val logoPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.rgb(25, 118, 210)
-            textSize = 30f
-            typeface = Typeface.create("sans-serif", Typeface.BOLD)
-            textAlign = Paint.Align.CENTER
-        }
-        canvas.drawText("PAP", pageWidth / 2f, 48f, logoPaint)
-        val subtitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.rgb(31, 41, 55)
-            textSize = 15f
-            textAlign = Paint.Align.CENTER
-        }
-        canvas.drawText("CLOTHING  |  پوشاک پاپ", pageWidth / 2f, 78f, subtitlePaint)
-        canvas.save()
-        canvas.translate(margin.toFloat(), 142f)
-        layout.draw(canvas)
-        canvas.restore()
-        document.finishPage(page)
-        file.outputStream().use { document.writeTo(it) }
-    } finally {
-        document.close()
-    }
-    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-    val sendIntent = Intent(Intent.ACTION_SEND).apply {
-        type = "application/pdf"
-        putExtra(Intent.EXTRA_SUBJECT, "فاکتور فروش $invoiceNumber")
-        putExtra(Intent.EXTRA_STREAM, uri)
-        clipData = android.content.ClipData.newUri(context.contentResolver, "فاکتور فروش", uri)
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    }
-    context.startActivity(Intent.createChooser(sendIntent, "اشتراک‌گذاری فاکتور PDF"))
-}
-
-
-class MainActivity : ComponentActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        setContent { PapApp() }
-    }
-}
-
-@Composable
-fun PapApp() {
-    val context = LocalContext.current
-    val database = remember { PapDatabase.getInstance(context) }
-    val repository = remember { PapRepository(database) }
-    val products by repository.products.collectAsState(initial = emptyList())
-    val customers by repository.customers.collectAsState(initial = emptyList())
-    val invoices by repository.invoices.collectAsState(initial = emptyList())
-    val expenses by repository.expenses.collectAsState(initial = emptyList())
-    val totalSales by repository.totalSales.collectAsState(initial = 0L)
-    val grossProfit by repository.grossProfit.collectAsState(initial = 0L)
-    val totalExpenses by repository.totalExpenses.collectAsState(initial = 0L)
-    val scope = rememberCoroutineScope()
-    var page by remember { mutableStateOf("خانه") }
-    var message by remember { mutableStateOf<String?>(null) }
-
-    var invoiceShareText by remember { mutableStateOf<String?>(null) }
-    var restoreJsonPending by remember { mutableStateOf<String?>(null) }
-    var showRestoreConfirmation by remember { mutableStateOf(false) }
-
-    val backupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        if (uri != null) scope.launch {
-            runCatching {
-                val json = repository.createBackupJson()
-                context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use { it.write(json) }
-                    ?: error("امکان ذخیره فایل پشتیبان وجود ندارد.")
-            }.onSuccess { message = "نسخه پشتیبان با موفقیت ذخیره شد." }
-             .onFailure { message = "پشتیبان‌گیری انجام نشد: \${it.message ?: "خطای نامشخص"}" }
-        }
-    }
-    val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) runCatching {
-            context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
-                ?: error("خواندن فایل انتخاب‌شده ممکن نیست.")
-        }.onSuccess { restoreJsonPending = it; showRestoreConfirmation = true }
-         .onFailure { message = "خواندن فایل ناموفق بود: \${it.message ?: "خطای نامشخص"}" }
-    }
-
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        MaterialTheme(colorScheme = lightColorScheme(primary = papBlack, secondary = papGold)) {
-            Scaffold(
-                containerColor = Color.White,
-                topBar = {
-                    Row(
-                        Modifier.fillMaxWidth().background(papBlack).padding(18.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text("پوشاک پاپ", color = papGold, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                            Text("مدیریت فروشگاه", color = Color(0xFF1F2937), fontSize = 11.sp)
-                        }
-                        Text("PAP", color = Color(0xFF1F2937), letterSpacing = 3.sp)
-                    }
-                },
-                bottomBar = {
-                    NavigationBar {
-                        listOf(
-                            "خانه" to Icons.Default.Home,
-                            "فاکتور" to Icons.Default.ReceiptLong,
-                            "انبار" to Icons.Default.Inventory2,
-                            "مشتریان" to Icons.Default.People,
-                            "گزارش" to Icons.Default.BarChart,
-                            "سوابق" to Icons.Default.History
-                        ).forEach { (label, icon) ->
-                            NavigationBarItem(
-                                selected = page == label,
-                                onClick = { page = label },
-                                icon = { Icon(icon, contentDescription = label) },
-                                label = { Text(label) }
-                            )
-                        }
-                    }
-                },
-                snackbarHost = { SnackbarHost(remember { SnackbarHostState() }) }
-            ) { padding ->
-                Column(Modifier.padding(padding).fillMaxSize()) {
-                    when (page) {
-                        "خانه" -> LazyColumn(
-                            Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            item {
-                                Text("داشبورد فروشگاه", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                                Text("اطلاعات از پایگاه داده دستگاه خوانده می‌شود.", color = papMuted, fontSize = 12.sp)
-                            }
-                            item {
-                                Card(colors = CardDefaults.cardColors(containerColor = papBlack)) {
-                                    Column(Modifier.fillMaxWidth().padding(20.dp)) {
-                                        Text("مجموع فروش", color = Color.LightGray)
-                                        Text("$totalSales تومان", color = papGold, fontSize = 27.sp, fontWeight = FontWeight.Bold)
-                                    }
-                                }
-                            }
-                            item {
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    MetricCard("تعداد فاکتور", invoices.size.toString(), Modifier.weight(1f))
-                                    MetricCard("تعداد کالا", products.size.toString(), Modifier.weight(1f))
-                                }
-                            }
-                            item {
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    MetricCard("مشتریان", customers.size.toString(), Modifier.weight(1f))
-                                    MetricCard("موجودی انبار", products.sumOf { it.stock }.toString(), Modifier.weight(1f))
-                                }
-                            }
-                            item { MenuAction("صدور فاکتور", Icons.Default.AddShoppingCart) { page = "فاکتور" } }
-                            item { MenuAction("افزودن کالا به انبار", Icons.Default.AddBox) { page = "انبار" } }
-                            item { MenuAction("ثبت مشتری", Icons.Default.PersonAdd) { page = "مشتریان" } }
-
-                            item {
-                                Text("مدیریت پشتیبان اطلاعات", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    OutlinedButton(onClick = { backupLauncher.launch("PAP-backup-\${System.currentTimeMillis()}.json") }, modifier = Modifier.weight(1f)) { Text("پشتیبان‌گیری") }
-                                    OutlinedButton(onClick = { restoreLauncher.launch(arrayOf("application/json", "text/*", "*/*")) }, modifier = Modifier.weight(1f)) { Text("بازیابی اطلاعات") }
-                                }
-                                Text("بازیابی، اطلاعات فعلی را با اطلاعات فایل پشتیبان جایگزین می‌کند.", color = papMuted, fontSize = 11.sp)
-                            }
-                        }
-
-                        "انبار" -> ProductScreen(
-                            products = products,
-                            onDelete = { id -> scope.launch { runCatching { repository.deleteProduct(id) }.onSuccess { message = "کالا حذف شد." }.onFailure { message = it.message ?: "حذف کالا انجام نشد." } } },
-                            onSave = { product ->
-                                scope.launch {
-                                    runCatching { repository.addProduct(product) }
-                                        .onSuccess { message = "کالا با موفقیت ذخیره شد." }
-                                        .onFailure { message = it.message ?: "ذخیره کالا انجام نشد." }
-                                }
-                            }
-                        )
-
-                        "مشتریان" -> CustomerScreen(
-                            customers = customers,
-                            onDelete = { id -> scope.launch { runCatching { repository.deleteCustomer(id) }.onSuccess { message = "مشتری حذف شد." }.onFailure { message = it.message ?: "حذف مشتری انجام نشد." } } },
-                            onSave = { customer ->
-                                scope.launch {
-                                    runCatching { repository.addCustomer(customer) }
-                                        .onSuccess { message = "مشتری با موفقیت ذخیره شد." }
-                                        .onFailure { message = it.message ?: "ذخیره مشتری انجام نشد." }
-                                }
-                            }
-                        )
-
-                        "فاکتور" -> InvoiceScreen(
-                            products = products,
-                            customers = customers,
-                            onSave = { customerId, quantities ->
-                                scope.launch {
-                                    val number = "PAP-${System.currentTimeMillis()}"
-                                    val selectedCustomer = customers.firstOrNull { it.id == customerId }
-                                    val invoiceTotal = quantities.entries.sumOf { entry -> (products.firstOrNull { it.id == entry.key }?.salePrice ?: 0L) * entry.value.toLong() }
-                                    val invoiceLinesText = quantities.entries.mapNotNull { (productId, quantity) ->
-                                        products.firstOrNull { it.id == productId }?.let { product ->
-                                            "${product.name} × ${quantity} = ${product.salePrice * quantity} تومان"
-                                        }
-                                    }
-                                    val shareContent = buildString {
-                                        appendLine("پوشاک پاپ | PAP CLOTHING")
-                                        appendLine("فاکتور فروش: $number")
-                                        appendLine("تاریخ: ${java.text.SimpleDateFormat("yyyy/MM/dd HH:mm", java.util.Locale("fa")).format(java.util.Date())}")
-                                        appendLine("مشتری: ${selectedCustomer?.name ?: "مشتری گرامی"}")
-                                        appendLine("--------------------------------")
-                                        invoiceLinesText.forEach { appendLine(it) }
-                                        appendLine("--------------------------------")
-                                        appendLine("مبلغ نهایی: $invoiceTotal تومان")
-                                        appendLine("با تشکر از خرید شما")
-                                    }
-                                    runCatching {
-                                        repository.recordSale(
-                                            invoiceNumber = number,
-                                            customerId = customerId,
-                                            lines = quantities.map { SaleLineRequest(it.key, it.value) }
-                                        )
-                                    }.onSuccess {
-                                        invoiceShareText = shareContent
-                                        message = "فاکتور ثبت شد و موجودی انبار به‌روزرسانی شد. می‌توانی آن را در هر برنامه‌ای به اشتراک بگذاری."
-                                        page = "خانه"
-                                    }.onFailure {
-                                        message = it.message ?: "ثبت فاکتور ناموفق بود."
-                                    }
-                                }
-                            }
-                        )
-
-                        "سوابق" -> InvoiceHistoryScreen(invoices = invoices, customers = customers, invoiceLines = { repository.invoiceLines(it) })
-                        
-                        "گزارش" -> ExpenseReportScreen(
-                            expenses = expenses,
-                            totalSales = totalSales,
-                            grossProfit = grossProfit,
-                            totalExpenses = totalExpenses,
-                            onAddExpense = { title, amount, note ->
-                                scope.launch {
-                                    runCatching { repository.addExpense(ExpenseEntity(title = title, amount = amount, createdAt = System.currentTimeMillis(), note = note)) }
-                                        .onSuccess { message = "هزینه ذخیره شد." }
-                                        .onFailure { message = it.message ?: "ذخیره هزینه انجام نشد." }
-                                }
-                            }
-                        )
-                    }
-                }
-            }
-
-
-            if (showRestoreConfirmation) {
-                AlertDialog(
-                    onDismissRequest = { showRestoreConfirmation = false; restoreJsonPending = null },
-                    title = { Text("تأیید بازیابی اطلاعات") },
-                    text = { Text("با بازیابی این فایل، اطلاعات فعلی کالاها، مشتریان، فاکتورها و هزینه‌ها جایگزین می‌شود. قبل از ادامه، از اطلاعات فعلی نسخه پشتیبان بگیر. ادامه می‌دهی؟") },
-                    confirmButton = {
-                        TextButton(onClick = {
-                            val backup = restoreJsonPending
-                            showRestoreConfirmation = false
-                            restoreJsonPending = null
-                            if (backup != null) scope.launch {
-                                runCatching { repository.restoreBackupJson(backup) }
-                                    .onSuccess { message = "اطلاعات با موفقیت بازیابی شد." }
-                                    .onFailure { message = "بازیابی انجام نشد: \${it.message ?: "فایل نامعتبر است."}" }
-                            }
-                        }) { Text("بله، بازیابی کن") }
-                    },
-                    dismissButton = { TextButton(onClick = { showRestoreConfirmation = false; restoreJsonPending = null }) { Text("انصراف") } }
-                )
-            }
-
-            message?.let { text ->
-                AlertDialog(
-                    onDismissRequest = { message = null },
-                    confirmButton = {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (invoiceShareText != null) {
-                                TextButton(onClick = {
-                                    runCatching { shareInvoicePdf(context, "PAP-invoice", invoiceShareText.orEmpty()) }
-                                        .onFailure { message = "ساخت PDF انجام نشد: ${it.message ?: "خطای نامشخص"}" }
-                                    invoiceShareText = null
-                                    message = null
-                                }) { Text("اشتراک‌گذاری") }
-                            }
-                            TextButton(onClick = { message = null; invoiceShareText = null }) { Text("باشه") }
-                        }
-                    },
-                    title = { Text("پوشاک پاپ") },
-                    text = { Text(text) }
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun MetricCard(title: String, value: String, modifier: Modifier = Modifier) {
-    Card(modifier) {
-        Column(Modifier.padding(15.dp)) {
-            Text(title, color = papMuted, fontSize = 12.sp)
-            Text(value, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-        }
-    }
-}
-
-@Composable
-private fun MenuAction(title: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
-    Card(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
-        Row(Modifier.padding(17.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, contentDescription = null, tint = papGold)
-            Spacer(Modifier.width(12.dp))
-            Text(title, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.weight(1f))
-            Icon(Icons.Default.ChevronLeft, contentDescription = null)
-        }
-    }
-}
-
-@Composable
 private fun ProductScreen(products: List<ProductEntity>, onSave: (ProductEntity) -> Unit, onDelete: (Long) -> Unit) {
     var name by remember { mutableStateOf("") }
     var model by remember { mutableStateOf("") }
@@ -394,11 +8,16 @@ private fun ProductScreen(products: List<ProductEntity>, onSave: (ProductEntity)
     var cost by remember { mutableStateOf("") }
     var price by remember { mutableStateOf("") }
     var stock by remember { mutableStateOf("") }
+    var searchQuery by remember { mutableStateOf("") }
+    val filteredProducts = products.filter { product ->
+        listOf(product.name, product.model, product.color, product.size, product.brand, product.barcode.orEmpty()).any { it.contains(searchQuery.trim(), ignoreCase = true) }
+    }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         Text("انبار پوشاک", fontSize = 22.sp, fontWeight = FontWeight.Bold)
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 16.dp)) {
             item {
+                OutlinedTextField(value = searchQuery, onValueChange = { searchQuery = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), label = { Text("جست‌وجوی کالا، مدل، رنگ، برند یا بارکد") }, singleLine = true, leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) })
                 Text("ثبت کالای جدید", fontWeight = FontWeight.Bold)
                 FormField(name, { name = it }, "نام کالا")
                 FormField(model, { model = it }, "مدل")
@@ -427,9 +46,9 @@ private fun ProductScreen(products: List<ProductEntity>, onSave: (ProductEntity)
                     colors = ButtonDefaults.buttonColors(containerColor = papBlack)
                 ) { Text("ذخیره کالا", color = papGold) }
                 Spacer(Modifier.height(16.dp))
-                Text("کالاهای ثبت‌شده (${products.size})", fontWeight = FontWeight.Bold)
+                Text("نتایج جست‌وجو (${filteredProducts.size} از ${products.size})", fontWeight = FontWeight.Bold)
             }
-            items(products, key = { it.id }) { p ->
+            items(filteredProducts, key = { it.id }) { p ->
                 Card(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                     Column(Modifier.padding(12.dp)) {
                         Text(p.name, fontWeight = FontWeight.Bold)
@@ -451,11 +70,16 @@ private fun CustomerScreen(customers: List<CustomerEntity>, onSave: (CustomerEnt
     var address by remember { mutableStateOf("") }
     var identity by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
+    var searchQuery by remember { mutableStateOf("") }
+    val filteredCustomers = customers.filter { customer ->
+        listOf(customer.name, customer.phone, customer.address, customer.identity).any { it.contains(searchQuery.trim(), ignoreCase = true) }
+    }
 
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         Text("مدیریت مشتریان", fontSize = 22.sp, fontWeight = FontWeight.Bold)
         LazyColumn {
             item {
+                OutlinedTextField(value = searchQuery, onValueChange = { searchQuery = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), label = { Text("جست‌وجوی نام، موبایل یا شناسه مشتری") }, singleLine = true, leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) })
                 Text("ثبت مشتری جدید", fontWeight = FontWeight.Bold)
                 FormField(name, { name = it }, "نام و نام خانوادگی")
                 FormField(phone, { phone = it }, "شماره موبایل", keyboard = true)
@@ -472,9 +96,9 @@ private fun CustomerScreen(customers: List<CustomerEntity>, onSave: (CustomerEnt
                     colors = ButtonDefaults.buttonColors(containerColor = papBlack)
                 ) { Text("ذخیره مشتری", color = papGold) }
                 Spacer(Modifier.height(14.dp))
-                Text("مشتریان ثبت‌شده (${customers.size})", fontWeight = FontWeight.Bold)
+                Text("نتایج جست‌وجو (${filteredCustomers.size} از ${customers.size})", fontWeight = FontWeight.Bold)
             }
-            items(customers, key = { it.id }) { c ->
+            items(filteredCustomers, key = { it.id }) { c ->
                 Card(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                     Column(Modifier.padding(12.dp)) {
                         Text(c.name, fontWeight = FontWeight.Bold)
