@@ -137,7 +137,7 @@ fun PapApp() {
                 context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use { it.write(json) }
                     ?: error("امکان ذخیره فایل پشتیبان وجود ندارد.")
             }.onSuccess { message = "نسخه پشتیبان با موفقیت ذخیره شد." }
-             .onFailure { message = "پشتیبان‌گیری انجام نشد: \${it.message ?: "خطای نامشخص"}" }
+             .onFailure { message = "پشتیبان‌گیری انجام نشد: ${it.message ?: "خطای نامشخص"}" }
         }
     }
     val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -145,7 +145,7 @@ fun PapApp() {
             context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
                 ?: error("خواندن فایل انتخاب‌شده ممکن نیست.")
         }.onSuccess { restoreJsonPending = it; showRestoreConfirmation = true }
-         .onFailure { message = "خواندن فایل ناموفق بود: \${it.message ?: "خطای نامشخص"}" }
+         .onFailure { message = "خواندن فایل ناموفق بود: ${it.message ?: "خطای نامشخص"}" }
     }
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
@@ -223,7 +223,7 @@ fun PapApp() {
                             item {
                                 Text("مدیریت پشتیبان اطلاعات", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    OutlinedButton(onClick = { backupLauncher.launch("PAP-backup-\${System.currentTimeMillis()}.json") }, modifier = Modifier.weight(1f)) { Text("پشتیبان‌گیری") }
+                                    OutlinedButton(onClick = { backupLauncher.launch("PAP-backup-${System.currentTimeMillis()}.json") }, modifier = Modifier.weight(1f)) { Text("پشتیبان‌گیری") }
                                     OutlinedButton(onClick = { restoreLauncher.launch(arrayOf("application/json", "text/*", "*/*")) }, modifier = Modifier.weight(1f)) { Text("بازیابی اطلاعات") }
                                 }
                                 Text("بازیابی، اطلاعات فعلی را با اطلاعات فایل پشتیبان جایگزین می‌کند.", color = papMuted, fontSize = 11.sp)
@@ -328,7 +328,7 @@ fun PapApp() {
                             if (backup != null) scope.launch {
                                 runCatching { repository.restoreBackupJson(backup) }
                                     .onSuccess { message = "اطلاعات با موفقیت بازیابی شد." }
-                                    .onFailure { message = "بازیابی انجام نشد: \${it.message ?: "فایل نامعتبر است."}" }
+                                    .onFailure { message = "بازیابی انجام نشد: ${it.message ?: "فایل نامعتبر است."}" }
                             }
                         }) { Text("بله، بازیابی کن") }
                     },
