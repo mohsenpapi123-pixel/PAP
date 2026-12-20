@@ -65,6 +65,10 @@ class PapRepository(private val database: PapDatabase) {
   }
  }
 
+ suspend fun deleteProduct(id: Long) { database.productDao().deleteById(id) }
+ suspend fun deleteCustomer(id: Long) { database.customerDao().deleteById(id) }
+ suspend fun deleteExpense(id: Long) { database.expenseDao().deleteById(id) }
+
  suspend fun addProduct(product: ProductEntity): Long {
   require(product.name.isNotBlank()) { "نام کالا الزامی است." }
   require(product.purchasePrice >= 0 && product.salePrice >= 0) { "قیمت نمی‌تواند منفی باشد." }
