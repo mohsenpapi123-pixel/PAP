@@ -149,3 +149,5 @@ summary = {"source":"Dukascopy XAUUSD M1 bid+ask","period":"2020-01-01 through 2
            "results":summaries}
 (OUT / "summary.json").write_text(json.dumps(summary, indent=2))
 print(json.dumps(summary, indent=2))
+
+# Backtest execution trigger: isolated PAP research branch.
