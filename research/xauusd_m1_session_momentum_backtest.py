@@ -74,8 +74,8 @@ def simulate(row, direction, tag):
     entry = float(entrybar["a_open"].iloc[0] if direction > 0 else entrybar["b_open"].iloc[0])
     entry += SLIP if direction > 0 else -SLIP
     end = t + pd.Timedelta(minutes=30)
-    path = x.loc[(x.index > t) & (x.index < end)]
-    if len(path) < 29:
+    path = x.loc[(x.index >= t) & (x.index < end)]
+    if len(path) < 30:
         return None
     exit_price, reason, exit_time = None, "TIME", path.index[-1]
     for ts, bar in path.iterrows():
