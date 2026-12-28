@@ -1,0 +1,81 @@
+name: Inspect Gold XLSX (read-only)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Inspect workbook without modifying source
+        run: |
+          python -m pip install --quiet openpyxl
+          python - <<'PY'
+          from openpyxl import load_workbook
+          from pathlib import Path
+          from datetime import datetime, date
+          import json
+
+          source = Path("99.xlsx")
+          if not source.exists():
+              raise SystemExit("ERROR: 99.xlsx was not found at repository root.")
+
+          wb = load_workbook(source, read_only=True, data_only=True)
+          report = []
+          for ws in wb.worksheets:
+              rows = ws.iter_rows(values_only=True)
+              first = next(rows, ())
+              headers = [str(x) if x is not None else "" for x in first]
+              samples = []
+              date_min = date_max = None
+              numeric_counts = {}
+              row_count = 0
+              for row in rows:
+                  if not any(v is not None for v in row):
+                      continue
+                  row_count += 1
+                  if len(samples) < 5:
+                      samples.append([str(v) if isinstance(v, (datetime, date)) else v for v in row[: min(12, len(row))]])
+                  for i, v in enumerate(row):
+                      if isinstance(v, (datetime, date)):
+                          d = v.date() if isinstance(v, datetime) else v
+                          date_min = d if date_min is None or d < date_min else date_min
+                          date_max = d if date_max is None or d > date_max else date_max
+                      if isinstance(v, (int, float)) and not isinstance(v, bool):
+                          numeric_counts[i] = numeric_counts.get(i, 0) + 1
+              report.append({
+                  "sheet": ws.title,
+                  "max_rows_reported": ws.max_row,
+                  "max_columns_reported": ws.max_column,
+                  "data_rows_after_header": row_count,
+                  "headers_first_row": headers,
+                  "date_min": str(date_min) if date_min else None,
+                  "date_max": str(date_max) if date_max else None,
+                  "numeric_cells_by_column_index_0_based": numeric_counts,
+                  "sample_rows": samples,
+              })
+
+          output = {
+              "source_file": source.name,
+              "source_size_bytes": source.stat().st_size,
+              "sheets": report,
+          }
+          Path("xlsx-inspection.json").write_text(json.dumps(output, ensure_ascii=False, indent=2), encoding="utf-8")
+          print(json.dumps(output, ensure_ascii=False, indent=2))
+          PY
+
+      - name: Upload inspection report
+        uses: actions/upload-artifact@v4
+        with:
+          name: xlsx-inspection-report
+          path: xlsx-inspection.json
+          if-no-files-found: error
+          retention-days: 3
