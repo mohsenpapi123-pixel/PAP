@@ -20,7 +20,7 @@ def load(path, side):
 
 bid, ask = load(BID, "b"), load(ASK, "a")
 x = bid.join(ask, how="inner").sort_index()
-x = x.loc[(x.index >= "2020-01-01") & (x.index < "2026-01-01")]
+x = x.loc[(x.index >= pd.Timestamp("2020-01-01", tz="America/New_York")) & (x.index < pd.Timestamp("2026-01-01", tz="America/New_York"))]
 for c in ["open", "high", "low", "close"]:
     x["m_" + c] = (x["b_" + c] + x["a_" + c]) / 2
 
